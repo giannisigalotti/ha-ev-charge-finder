@@ -2,6 +2,12 @@
 
 All notable changes to EV Charge Finder.
 
+## 0.1.1 - 2026-12-31
+
+- The road on the **Trip** card is worked out again when the car is 300 metres away from
+  it, instead of 2 km.
+- The number of reachable stations has its unit in Italian when Home Assistant is in Italian.
+
 ## 0.1.0 - 2026-12-31
 
 First version, for Italy.
