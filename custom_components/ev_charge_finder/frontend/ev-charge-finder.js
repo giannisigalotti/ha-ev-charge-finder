@@ -18,6 +18,8 @@ const DOMAIN = "ev_charge_finder";
 const PAGE = 30; // rows shown at first
 const MOST = 200; // stations asked, and drawn on the map
 const FRAMED = 40; // nearest stations the map is framed on
+const FOLLOW_ZOOM = 16;
+const PICKED = "picked"; // in place of the id of a station
 const CAR_KEY = "ev-charge-finder-car";
 const HOME = "https://github.com/giannisigalotti/ha-ev-charge-finder";
 
@@ -75,6 +77,7 @@ const TEXT = {
     endOk: "Charging to {t}% here, you arrive at about {n}%",
     endNo: "Another stop is needed after this one",
     openMaps: "Open in maps",
+    followCar: "Follow the car",
     send: "Send to the car",
     sendStop: "Add as next stop",
     sendReplace: "Set as destination",
@@ -169,6 +172,7 @@ const TEXT = {
     endOk: "Caricando qui fino all'{t}%, arrivi con circa il {n}%",
     endNo: "Dopo questa serve un'altra sosta",
     openMaps: "Apri nelle mappe",
+    followCar: "Segui l'auto",
     send: "Invia all'auto",
     sendStop: "Aggiungi come tappa",
     sendReplace: "Imposta come destinazione",
@@ -277,6 +281,13 @@ export function kmBetween([lat1, lon1], [lat2, lon2]) {
   return Math.hypot(x, (lat2 - lat1) * rad) * 6371;
 }
 
+/** Where an entity is now, ahead of the results that come every few seconds. */
+export function livePosition(state) {
+  const { latitude, longitude } = state?.attributes || {};
+  if (["unavailable", "unknown"].includes(state?.state)) return null;
+  return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : null;
+}
+
 /** Cars for the map, the chosen one last; those parked together stand side by side. */
 export function carPins(chosen, others) {
   const placed = [{ ...chosen, chosen: true, shift: 0 }];
@@ -299,7 +310,7 @@ export function zonesLike(states, text, detail) {
     .slice(0, 5);
 }
 
-/** What can be sent to the car: a stop only when the car itself has a trip. */
+/** What can be sent to the car: a stop only when the car has a trip, or was just sent one. */
 export function sendModes(device, carHasTrip) {
   if (!device) return [];
   return carHasTrip
@@ -353,6 +364,8 @@ ha-card { padding:12px; color:var(--primary-text-color); }
 .map { height:clamp(260px, 42vh, 460px); border-radius:10px; overflow:hidden; background:var(--secondary-background-color); position:relative; z-index:0; }
 .map ha-map { height:100%; width:100%; }
 .map p { margin:0; padding:16px; }
+.follow { position:absolute; z-index:2; right:10px; top:10px; height:40px; padding:0 14px 0 10px; display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:14px; font-weight:500; border:0; border-radius:20px; background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 1px 4px #0006; cursor:pointer; }
+.follow[aria-pressed=true] { background:var(--primary-color); color:var(--text-primary-color, #fff); }
 .banner { border-radius:10px; padding:12px; margin-bottom:12px; background:var(--secondary-background-color); border-left:4px solid var(--divider-color); }
 .banner b { display:block; }
 .banner.ok { border-color:var(--success-color); }
@@ -431,8 +444,10 @@ class FinderCard extends Base {
   set hass(hass) {
     const first = !this._hass;
     const language = this._hass?.locale?.language;
+    const before = this._hass?.states;
     this._hass = hass;
     if (this._map) this._map.hass = hass;
+    if (this._data && this._cars?.some((c) => before?.[c.location] !== hass.states?.[c.location])) this._moved();
     if (first && this.isConnected) this._start();
     else if (language !== hass.locale?.language && this._built) {
       this._build();
@@ -644,6 +659,7 @@ class FinderCard extends Base {
       /* not remembered: chosen again in _chooseCar */
     }
     this._wanted = id;
+    this._following = false;
     this._data = this._picked = this._pickedName = this._opened = this._sent = undefined;
     this._filters.network = "";
     this._start();
@@ -659,6 +675,14 @@ class FinderCard extends Base {
       this._renderList();
     } else if (what === "send") this._send(id, mode);
     else if (what === "forget") this._pick(undefined);
+    else if (what === "follow") {
+      const on = !this._following;
+      this._follow(on);
+      if (!on) {
+        this._frame = undefined; // back to the whole picture
+        this._drawMap();
+      }
+    }
     else if (what === "place") this._take(this._places[Number(target.dataset.index)]);
   }
 
@@ -768,7 +792,7 @@ class FinderCard extends Base {
     lines.push(`${T.source}: ${sources}${checked}`);
     const sent = this._sent?.id === s.id ? this._sent : undefined;
     const busy = this._sent?.state === "sending";
-    const buttons = sendModes(this._car?.send_device, Boolean(this._data.car.destination)).map(
+    const buttons = sendModes(this._car?.send_device, this._hasTrip()).map(
       ([mode, text], i) =>
         `<button class="button ${i ? "" : "main"}" data-do="send" data-mode="${mode}" data-id="${esc(s.id)}" data-key="${esc(`${mode} ${s.id}`)}"${busy ? " disabled" : ""}>${esc(T[text])}</button>`,
     );
@@ -789,6 +813,7 @@ class FinderCard extends Base {
     if (index < 0) return;
     this._seek(stations[index]);
     if (fromList) {
+      this._follow(false);
       const zoom = Math.max(this._map?.getView?.()?.zoom ?? 0, 14);
       this._map?.setView([stations[index].latitude, stations[index].longitude], zoom);
     } else this.$(`[data-key="${CSS_escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -818,24 +843,39 @@ class FinderCard extends Base {
     this._renderList();
   }
 
+  /** The car tells its trip minutes later: the one just sent from here counts at once. */
+  _hasTrip() {
+    return Boolean(this._data.car.destination || (this._picked && this._picked === this._pickedSent));
+  }
+
+  /** Send a station, or the destination chosen on the card. */
   async _send(id, mode) {
+    const picked = id === PICKED ? this._picked : undefined;
     const station = this._data?.stations.find((s) => s.id === id);
+    const place = picked || (station && [station.latitude, station.longitude]);
     const device = this._car?.send_device;
-    if (!station || !device || this._sent?.state === "sending") return;
+    if (!place || !device || this._sent?.state === "sending") return;
     this._sent = { id, state: "sending", text: this.T.sending };
-    this._renderList();
+    this._renderSent();
     try {
       await this._hass.callService(
         "tesla_dashboard",
         "navigate",
-        { device_id: device, latitude: station.latitude, longitude: station.longitude, mode },
+        { device_id: device, latitude: place[0], longitude: place[1], mode },
         undefined,
         false,
       );
       this._sent = { id, state: "sent", text: this.T.sent };
+      if (picked) this._pickedSent = picked;
     } catch (err) {
       this._sent = { id, state: "error", text: fill(this.T.sendError, { e: err?.message || "?" }) };
     }
+    this._renderSent();
+  }
+
+  _renderSent() {
+    if (!this._data) return; // another car was chosen meanwhile
+    this._renderBanner();
     this._renderList();
   }
 
@@ -868,12 +908,80 @@ class FinderCard extends Base {
       ev.stopPropagation();
       this.mapClicked(ev.detail.location);
     });
-    holder.replaceChildren(map);
+    const follow = document.createElement("button");
+    follow.className = "follow";
+    follow.type = "button";
+    follow.dataset.do = "follow";
+    follow.hidden = true;
+    follow.innerHTML = `<ha-icon icon="mdi:crosshairs-gps"></ha-icon>${esc(this.T.followCar)}`;
+    holder.replaceChildren(map, follow);
+    this._watchDrag(holder);
     this._map = map;
     this._drawMap();
   }
 
   mapClicked() {}
+
+  // --- The car, live
+
+  _position(car, known) {
+    const id = this._cars?.find((c) => c.entry_id === car)?.location;
+    return livePosition(this._hass.states?.[id]) || known;
+  }
+
+  /** The car moved: only the cars are placed again, the rest waits for the new results. */
+  _moved() {
+    if (!this._map || !this._data?.car.position) return;
+    this._map.editableLocations = [...(this._places || []), ...this._carPins()];
+    this._keepUp();
+  }
+
+  _carPins() {
+    const { car, other_cars: others } = this._data;
+    if (!car.position) return [];
+    const { entry_id: id, name } = this._car;
+    const live = this._position(id, null);
+    const chosen = { entry_id: id, name, position: live || car.position, since: live ? null : car.since };
+    const cars = carPins(chosen, others.map((c) => ({ ...c, position: this._position(c.entry_id, c.position) })));
+    return cars.map((c) => this._carPin(c, cars.length > 1));
+  }
+
+  _follow(on) {
+    if (Boolean(this._following) === on) return;
+    this._following = on;
+    this._renderFollow();
+    if (on) this._keepUp(Math.max(this._map?.getView?.()?.zoom ?? 0, FOLLOW_ZOOM));
+  }
+
+  /** Keep the followed car in the middle; the zoom is left to the user. */
+  _keepUp(zoom) {
+    if (!this._following || !this._map || !this._data?.car.position) return;
+    const place = this._position(this._car.entry_id, this._data.car.position);
+    if (zoom) this._map.setView(place, zoom);
+    else if (String(place) !== String(this._centred)) this._map.panTo(place);
+    this._centred = place;
+  }
+
+  _renderFollow() {
+    const button = this.$(".follow");
+    if (!button) return;
+    button.hidden = !this._data?.car.position;
+    button.setAttribute("aria-pressed", String(Boolean(this._following)));
+  }
+
+  /** Dragging the map with one finger stops following; two fingers only zoom. */
+  _watchDrag(holder) {
+    let from;
+    holder.addEventListener("pointerdown", (ev) => (from = ev.isPrimary && !ev.target.closest?.(".follow") ? [ev.clientX, ev.clientY] : undefined), true);
+    holder.addEventListener(
+      "pointermove",
+      (ev) => {
+        if (!from || !this._following || !ev.buttons || !ev.isPrimary) return;
+        if (Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 10) this._follow(false);
+      },
+      true,
+    );
+  }
 
   _drawMap() {
     if (!this._map) return;
@@ -890,14 +998,12 @@ class FinderCard extends Base {
     }));
     const to = this.along && data ? data.car.destination || this._picked : null;
     if (to) places.push(this._pin("destination", "mdi:flag-checkered", to, this.T.destination));
-    if (data?.car.position) {
-      const { entry_id, name } = this._car;
-      const cars = carPins({ entry_id, name, position: data.car.position, since: data.car.since }, data.other_cars);
-      places.push(...cars.map((car) => this._carPin(car, cars.length > 1)));
-    }
-    this._map.editableLocations = places;
+    this._places = places;
+    this._map.editableLocations = data ? [...places, ...this._carPins()] : places;
     this._drawRoute(data);
-    if (data) this._fit(data);
+    this._renderFollow();
+    if (this._following) this._keepUp();
+    else if (data) this._fit(data);
   }
 
   _drawRoute(data) {
@@ -1092,11 +1198,13 @@ export class TripCard extends FinderCard {
   }
 
   _pick(location, name) {
+    this._follow(false); // the whole trip is shown first
     this._picked = location;
     this._pickedName = name;
     this.$(".search input").value = name || "";
     this._opened = undefined;
     this._frame = undefined;
+    if (this._sent?.state !== "sending") this._sent = undefined;
     this._load();
   }
 
@@ -1200,14 +1308,24 @@ export class TripCard extends FinderCard {
     this.$(".search").hidden = !car.position || Boolean(car.destination);
     if (!trip) {
       banner.className = "banner";
-      banner.textContent = T.noDestination;
+      banner.textContent = banner._html = T.noDestination;
       return;
     }
     const { title, text, warning } = tripSummary(trip, T, (n) => this.num(n));
     banner.className = `banner ${trip.reach}`;
-    banner.innerHTML = `<b>${esc(title)}</b>${esc(text)}
+    const html = `<b>${esc(title)}</b>${esc(text)}
       ${warning ? `<div class="small">${esc(warning)}</div>` : ""}
-      ${this._picked ? `<div class="small">${esc(this._pickedName ? `${T.destination}: ${this._pickedName}` : T.picked)} <button class="link" data-do="forget">${esc(T.forget)}</button></div>` : ""}`;
+      ${this._picked ? `<div class="small">${esc(this._pickedName ? `${T.destination}: ${this._pickedName}` : T.picked)} <button class="link" data-do="forget">${esc(T.forget)}</button></div>${this._sendPicked()}` : ""}`;
+    // Written only when it changes, or the keyboard would lose the button.
+    if (banner._html !== html) banner.innerHTML = banner._html = html;
+  }
+
+  _sendPicked() {
+    if (!this._car?.send_device) return "";
+    const sent = this._sent?.id === PICKED ? this._sent : undefined;
+    const busy = this._sent?.state === "sending";
+    return `<div class="actions"><button class="button main" data-do="send" data-mode="replace" data-id="${PICKED}"${busy ? " disabled" : ""}>${esc(this.T.send)}</button></div>
+      ${sent ? `<div class="small ${sent.state === "error" ? "error" : ""}">${esc(sent.text)}</div>` : ""}`;
   }
 }
 

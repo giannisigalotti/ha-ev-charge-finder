@@ -63,6 +63,8 @@ car: <id della voce>                        # facoltativo: senza, l'auto si sceg
 - **Più auto** sono tutte sulla mappa; toccane una per sceglierla.
 - **In viaggio** usa la destinazione impostata nell'auto. Se manca, cerca un luogo per nome o tocca
   la mappa. Le tue zone sono sempre suggerite; per gli altri luoghi serve la ricerca online, nelle opzioni.
+- **Segui l'auto** la tiene al centro della mappa e la muove appena cambia la sua posizione in Home
+  Assistant. Trascina la mappa per smettere.
 - **Un'auto che dorme** conserva l'ultima posizione e carica fino a 7 giorni, con l'ora.
 - **Simboli**: ogni rete può avere un'icona, o una tua immagine dalla cartella `www`.
 - **Apri nelle mappe** passa la colonnina all'app di mappe del telefono.

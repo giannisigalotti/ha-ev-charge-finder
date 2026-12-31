@@ -15,7 +15,7 @@ from custom_components.ev_charge_finder.const import (
 )
 from custom_components.ev_charge_finder.coordinator import signal_changed
 from custom_components.ev_charge_finder.store import DATA_STORE
-from custom_components.ev_charge_finder.trip import simplify
+from custom_components.ev_charge_finder.trip import drawing, make_route, simplify
 
 from .conftest import CAR
 from .test_integration import ROAD, settle, setup
@@ -45,6 +45,7 @@ async def test_cars(hass, entry, ask) -> None:
         True,
     )
     assert "Enel" in car["networks"]
+    assert car["location"] == CAR["location"]
     assert car["send_device"] is None
     await hass.config_entries.async_unload(entry.entry_id)
     (car,) = (await ask("cars"))["result"]
@@ -216,3 +217,22 @@ def test_simplify() -> None:
     assert (short[0], short[-1]) == (zigzag[0], zigzag[-1])
     assert simplify(corner[:2]) == corner[:2]
     assert simplify([]) == []
+
+
+def test_drawing_has_every_bend_only_around_the_car() -> None:
+    # About 220 km to the north, with a bend of some 80 metres every 22.
+    road = [(45 + i / 5000, 9 + (i % 4 == 0) / 1000) for i in range(10001)]
+    route = make_route(road, 220, True)
+
+    def bends(line: list[tuple[float, float]], low: float, high: float) -> int:
+        return sum(low <= lat < high for lat, _ in line)
+
+    for done in (0, 7, 100, 219.9, 220):
+        line = drawing(route, done)
+        assert (line[0], line[-1]) == (road[0], road[-1])
+        assert line == sorted(line, key=lambda point: point[0])
+        assert len(line) < 1400
+    middle = drawing(route, 101)
+    assert bends(middle, 45.91, 45.95) > 5 * bends(middle, 45.3, 45.34)
+    assert drawing(route, 101) == drawing(route, 104)  # the same for a while
+    assert drawing(make_route([(45, 9), (45, 9)], 0, True), 0) == [(45, 9)]

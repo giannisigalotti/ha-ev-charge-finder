@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -16,6 +17,9 @@ from .tariffs import Networks
 CELL = 0.1  # degrees
 STEP_KM = 0.2  # points of the route closer than this are skipped
 STRAIGHT_STEP_KM = 5
+DETAIL_KM = 20  # of road drawn with every bend, from a bit behind the car
+DETAIL_STEP_KM = 5
+DETAIL_POINTS = 800
 SAME_LINE = 1e-9  # square degrees: points that add nothing to the drawing
 
 type Point = tuple[float, float]
@@ -29,6 +33,8 @@ class Route:
     lengths: list[float]  # km from the start, for each point
     total: float
     exact: bool  # False for a straight line
+    full: list[Point]  # every point received, to draw the road
+    at: list[int]  # where each of the points is in the full list
     _cells: dict[tuple[int, int], set[int]] | None = field(default=None, repr=False)
 
     @property
@@ -67,16 +73,17 @@ def _cell(lat: float, lon: float) -> tuple[int, int]:
 
 def make_route(points: Sequence[Point], total: float, exact: bool) -> Route:
     """Build a route from its points and its length on the road."""
-    thin = [points[0]]
+    thin, at = [points[0]], [0]
     for i, point in enumerate(points[1:], 1):
         gap = distance_km(*thin[-1], *point)
         if gap >= STEP_KM or (i == len(points) - 1 and gap > 0):
             thin.append(point)
+            at.append(i)
     lengths = [0.0]
     for a, b in pairwise(thin):
         lengths.append(lengths[-1] + distance_km(*a, *b))
     scale = total / lengths[-1] if lengths[-1] else 1
-    return Route(thin, [x * scale for x in lengths], total, exact)
+    return Route(thin, [x * scale for x in lengths], total, exact, list(points), at)
 
 
 def straight_route(start: Point, end: Point) -> Route:
@@ -91,6 +98,24 @@ def straight_route(start: Point, end: Point) -> Route:
         for i in range(n + 1)
     ]
     return make_route(points, km * ROAD_FACTOR, False)
+
+
+def drawing(route: Route, done: float) -> list[Point]:
+    """Return the line to draw: every bend around the car, less detail elsewhere.
+
+    The detailed part changes only now and then, not every time the car moves.
+    """
+    if not route.exact:
+        return simplify(route.points)
+    first = (done // DETAIL_STEP_KM - 1) * DETAIL_STEP_KM
+    low = max(0, bisect_right(route.lengths, first) - 1)
+    high = bisect_left(route.lengths, first + DETAIL_KM, low)
+    high = min(high, len(route.points) - 1)
+    return [
+        *simplify(route.points[:low]),
+        *simplify(route.full[route.at[low] : route.at[high] + 1], DETAIL_POINTS),
+        *simplify(route.points[high + 1 :]),
+    ]
 
 
 def simplify(points: Sequence[Point], most: int = 250) -> list[Point]:

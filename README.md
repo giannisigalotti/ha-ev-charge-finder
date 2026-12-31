@@ -66,6 +66,8 @@ car: <entry id>                             # optional: without it the card lets
 - **Several cars** are all on the map; tap one to choose it.
 - **Trip** uses the destination set in the car. Without one, search for a place by name or
   tap the map. Your zones are always suggested; other places need the online search, in the options.
+- **Follow the car** keeps it in the middle of the map and moves it as soon as its position changes in
+  Home Assistant. Drag the map to stop.
 - **A sleeping car** keeps its last position and battery for up to 7 days, with their time.
 - **Symbols**: each network can have an icon, or an image of your own from the `www` folder.
 - **Open in maps** hands a station to the maps app of your phone.

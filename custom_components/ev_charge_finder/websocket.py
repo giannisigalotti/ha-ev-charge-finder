@@ -33,7 +33,7 @@ from .output import found_dict, trip_dict
 from .places import PlaceError
 from .search import ATTR_ENTRY, ATTR_LIMIT, SEARCH_FIELDS, async_search
 from .send import async_send_device
-from .trip import simplify
+from .trip import drawing
 
 WS_ADDRESS = f"{DOMAIN}/address"
 WS_CARS = f"{DOMAIN}/cars"
@@ -155,6 +155,7 @@ def ws_cars(
                 "entry_id": entry.entry_id,
                 "name": entry.title,
                 "loaded": loaded,
+                "location": entry.data[CONF_LOCATION],
                 "networks": networks.names if networks else [],
                 "send_device": async_send_device(hass, entry.data),
             }
@@ -224,7 +225,7 @@ async def ws_stations(
             "find_addresses": options[CONF_FIND_ADDRESSES],
             "search_places": options[CONF_SEARCH_PLACES],
             "trip": trip_dict(route.trip) if route else None,
-            "route": simplify(route.route.points) if route else None,
+            "route": drawing(route.route, route.done) if route else None,
             "data_built": coordinator.store.built,
             "attribution": ATTRIBUTION,
         },

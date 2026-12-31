@@ -4,10 +4,12 @@ import { test } from "node:test";
 
 import {
   FinderStrategy,
+  TripCard,
   carPins,
   choices,
   esc,
   fill,
+  livePosition,
   mapsUrl,
   searchMessage,
   sendModes,
@@ -56,6 +58,81 @@ test("a stop is offered only when the car has a trip", () => {
   assert.deepEqual(sendModes(null, true), []);
   assert.deepEqual(sendModes("id", false).map(([mode]) => mode), ["replace"]);
   assert.deepEqual(sendModes("id", true).map(([mode]) => mode), ["next_stop", "replace"]);
+});
+
+test("the chosen destination is sent, then a stop is offered at once", async () => {
+  const card = Object.create(TripCard.prototype);
+  const sent = [];
+  let fail = false;
+  const station = { id: "osm:1", latitude: 45.1, longitude: 9.1 };
+  Object.assign(card, {
+    _config: {},
+    _car: { send_device: "id" },
+    _data: { car: { destination: null }, stations: [station] },
+    _picked: [45.4, 9.2],
+    _renderBanner() {},
+    _renderList() {},
+    _hass: {
+      callService: async (domain, service, data) => {
+        if (fail) throw new Error("no");
+        sent.push([domain, service, data]);
+      },
+    },
+  });
+  Object.defineProperty(card, "T", { value: textsFor("en") });
+  fail = true;
+  await card._send("picked", "replace");
+  assert.equal(card._sent.state, "error");
+  assert.equal(card._hasTrip(), false);
+  fail = false;
+  await card._send("picked", "replace");
+  assert.deepEqual(sent.pop(), ["tesla_dashboard", "navigate", { device_id: "id", latitude: 45.4, longitude: 9.2, mode: "replace" }]);
+  assert.equal(card._sent.state, "sent");
+  assert.equal(card._hasTrip(), true);
+  await card._send("osm:1", "next_stop");
+  assert.deepEqual(sent.pop()[2], { device_id: "id", latitude: 45.1, longitude: 9.1, mode: "next_stop" });
+  card._picked = [45.5, 9.3]; // another destination, not sent yet
+  assert.equal(card._hasTrip(), false);
+  card._picked = undefined;
+  await card._send("picked", "replace");
+  assert.equal(sent.length, 0);
+});
+
+test("live position: only a real one", () => {
+  const at = (state, latitude, longitude) => livePosition({ state, attributes: { latitude, longitude } });
+  assert.deepEqual(at("not_home", 45, 9), [45, 9]);
+  assert.equal(at("unavailable", 45, 9), null);
+  assert.equal(at("home", undefined, undefined), null);
+  assert.equal(livePosition(undefined), null);
+});
+
+test("follow: the car stays in the middle, and the points are not made again", () => {
+  const card = Object.create(TripCard.prototype);
+  const moves = [];
+  const state = (latitude, longitude) => ({ state: "not_home", attributes: { latitude, longitude } });
+  Object.assign(card, {
+    _places: [{ id: "osm:1" }],
+    _cars: [{ entry_id: "a", location: "device_tracker.a" }],
+    _car: { entry_id: "a", name: "A" },
+    _data: { car: { position: [45, 9], since: null }, other_cars: [] },
+    _hass: { states: { "device_tracker.a": state(45.1, 9.1) } },
+    _map: { getView: () => ({ zoom: 10 }), setView: (...x) => moves.push(["set", ...x]), panTo: (x) => moves.push(["pan", x]) },
+    _carPin: (car) => ({ id: "car", location: car.position }),
+    _renderFollow() {},
+  });
+  card._moved();
+  assert.deepEqual(card._map.editableLocations, [{ id: "osm:1" }, { id: "car", location: [45.1, 9.1] }]);
+  assert.deepEqual(moves, []);
+  card._follow(true);
+  assert.deepEqual(moves.pop(), ["set", [45.1, 9.1], 16]);
+  card._moved();
+  assert.deepEqual(moves, []); // still in the same place
+  card._hass.states["device_tracker.a"] = state(45.2, 9.1);
+  card._moved();
+  assert.deepEqual(moves.pop(), ["pan", [45.2, 9.1]]);
+  card._follow(false);
+  card._moved();
+  assert.deepEqual(moves, []);
 });
 
 test("maps link", () => {
