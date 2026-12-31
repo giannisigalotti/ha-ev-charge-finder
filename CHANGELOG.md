@@ -2,6 +2,15 @@
 
 All notable changes to EV Charge Finder.
 
+## 0.1.2 - 2026-12-31
+
+- **Trip** card: where a station can be sent to the car, the destination chosen on the card can
+  be sent too. A station can then be added as a stop at once, without waiting for the car to
+  report its trip.
+- **Follow the car**, on both maps: the car stays in the middle and moves as soon as its position
+  changes in Home Assistant. Drag the map to stop. The road around the car is drawn with every
+  bend.
+
 ## 0.1.1 - 2026-12-31
 
 - The road on the **Trip** card is worked out again when the car is 300 metres away from
