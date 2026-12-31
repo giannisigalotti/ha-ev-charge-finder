@@ -2,7 +2,7 @@
 
 All notable changes to EV Charge Finder.
 
-## 0.1.0 - Unreleased
+## 0.1.0 - 2026-12-31
 
 First version, for Italy.
 
