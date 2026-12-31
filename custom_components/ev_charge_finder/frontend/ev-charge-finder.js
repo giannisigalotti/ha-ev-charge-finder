@@ -1,0 +1,1256 @@
+/**
+ * EV Charge Finder: the "Nearby" and "Trip" cards and the ready-made dashboard.
+ *
+ *   type: custom:ev-charge-finder-nearby-card
+ *   type: custom:ev-charge-finder-trip-card
+ *     car: <config entry id>   # optional, otherwise the card lets the user choose
+ *     radius: 10               # optional, km (from the car, or from the road)
+ *     min_power: 50            # optional, kW
+ *
+ *   strategy:                  # whole dashboard
+ *     type: custom:ev-charge-finder
+ *
+ * All the calculations are made by the integration: the cards only show them. The map
+ * is the one of Home Assistant, that also provides the background.
+ */
+
+const DOMAIN = "ev_charge_finder";
+const PAGE = 30; // rows shown at first
+const MOST = 200; // stations asked, and drawn on the map
+const FRAMED = 40; // nearest stations the map is framed on
+const CAR_KEY = "ev-charge-finder-car";
+const HOME = "https://github.com/giannisigalotti/ha-ev-charge-finder";
+
+const TEXT = {
+  en: {
+    nearby: "Nearby",
+    trip: "Trip",
+    dashboard: "Charging stations",
+    car: "Car",
+    radius: "Radius (km)",
+    minPower: "Minimum power (kW)",
+    radiusLabel: "Distance",
+    powerLabel: "Minimum power",
+    networkLabel: "Network",
+    sortLabel: "Order",
+    within: "Within {n} km",
+    fromRoute: "Within {n} km of the route",
+    anyPower: "Any power",
+    fromPower: "From {n} kW",
+    anyNetwork: "All networks",
+    distance: "Nearest first",
+    order: "In road order",
+    farthest: "Farthest first",
+    price: "Cheapest first",
+    power: "Fastest first",
+    reachable: "Reachable only",
+    one: "1 station",
+    many: "{n} stations",
+    capped: "{n} stations, the first {m} are shown",
+    none: "No station matches these filters.",
+    more: "Show more",
+    unknownNetwork: "Unknown network",
+    noAddress: "Address not available",
+    near: "Near {a}",
+    seeking: "Looking for the address…",
+    unknownPower: "Unknown power",
+    unknownPrice: "unknown price",
+    about: "about {p}",
+    arrive: "arrive at {n}%",
+    outOfReach: "out of reach",
+    away: "{n} km",
+    after: "After {n} km",
+    onRoute: "on the route",
+    detour: "{n} km detour",
+    sockets: "Sockets",
+    noSockets: "Sockets unknown",
+    free: "Free points: unknown",
+    priceFrom: "Price list of the network, {d}: an estimate.",
+    priceEnel: "Price with the Enel app, {d}: an estimate.",
+    listDated: "dated {d}",
+    listRead: "undated, read on {d}",
+    customers: "Reserved for customers",
+    checked: "last check {d}",
+    source: "Source",
+    endOk: "Charging to {t}% here, you arrive at about {n}%",
+    endNo: "Another stop is needed after this one",
+    openMaps: "Open in maps",
+    send: "Send to the car",
+    sendStop: "Add as next stop",
+    sendReplace: "Set as destination",
+    sending: "Sending…",
+    sent: "Command sent. Check the screen of the car: it may ignore it without telling.",
+    sendError: "Not sent: {e}",
+    destination: "Destination",
+    picked: "Chosen destination",
+    forget: "Remove",
+    noDestination: "The car has no destination set. Search for one, or tap the map.",
+    search: "Search for a destination",
+    zone: "Zone of Home Assistant",
+    searching: "Searching…",
+    nothing: "Nothing found.",
+    searchFailed: "The search does not answer. Try again, or tap the map.",
+    searchOff: "To search for any place, turn on the online search in the options of the car.",
+    noPosition: "The position of the car is not known yet: it may be asleep.",
+    silent: "The car is not answering, it may be asleep. Its position or battery date from {d}.",
+    noCars: "No car yet: add the EV Charge Finder integration in the settings.",
+    unknownCar: "This car is no longer in EV Charge Finder.",
+    notLoaded: "The car is not ready: check EV Charge Finder in the settings.",
+    failed: "The stations could not be read.",
+    noMap: "The map needs Home Assistant 2026.10 or later. The list works anyway.",
+    loading: "Loading…",
+    tripOk: "The battery is enough",
+    tripLimit: "The battery is just enough",
+    tripNo: "The battery is not enough",
+    tripUnknown: "Battery or range unknown",
+    tripKm: "{n} km",
+    tripAbout: "About {n} km",
+    tripArrive: "you arrive at about {n}%",
+    tripEmpty: "empty after about {n} km",
+    stop: "At least 1 stop is needed.",
+    stops: "At least {n} stops are needed.",
+    straight: "Measured as the crow flies: the real road may go elsewhere.",
+    note: "Distances, battery on arrival and prices are estimates.",
+    built: "Data of {d}.",
+    nearbyInfo: "Charging stations around the car, on a map and in a list.",
+    tripInfo: "Charging stations along the way to the destination of the car.",
+    dashboardInfo: "Stations nearby and along the trip, ready without any setup.",
+  },
+  it: {
+    nearby: "Qui vicino",
+    trip: "In viaggio",
+    dashboard: "Colonnine",
+    car: "Auto",
+    radius: "Raggio (km)",
+    minPower: "Potenza minima (kW)",
+    radiusLabel: "Distanza",
+    powerLabel: "Potenza minima",
+    networkLabel: "Rete",
+    sortLabel: "Ordine",
+    within: "Entro {n} km",
+    fromRoute: "A {n} km dal percorso",
+    anyPower: "Ogni potenza",
+    fromPower: "Da {n} kW",
+    anyNetwork: "Tutte le reti",
+    distance: "Prima le più vicine",
+    order: "In ordine di strada",
+    farthest: "Prima le più avanti",
+    price: "Prima le meno care",
+    power: "Prima le più potenti",
+    reachable: "Solo raggiungibili",
+    one: "1 colonnina",
+    many: "{n} colonnine",
+    capped: "{n} colonnine, si vedono le prime {m}",
+    none: "Nessuna colonnina con questi filtri.",
+    more: "Mostra altre",
+    unknownNetwork: "Rete sconosciuta",
+    noAddress: "Indirizzo non disponibile",
+    near: "Vicino a {a}",
+    seeking: "Cerco l'indirizzo…",
+    unknownPower: "Potenza sconosciuta",
+    unknownPrice: "prezzo ignoto",
+    about: "circa {p}",
+    arrive: "arrivi al {n}%",
+    outOfReach: "fuori portata",
+    away: "{n} km",
+    after: "Dopo {n} km",
+    onRoute: "sul percorso",
+    detour: "deviazione {n} km",
+    sockets: "Prese",
+    noSockets: "Prese sconosciute",
+    free: "Posti liberi: sconosciuti",
+    priceFrom: "Listino della rete, {d}: è una stima.",
+    priceEnel: "Prezzo con l'app Enel, {d}: è una stima.",
+    listDated: "del {d}",
+    listRead: "senza data, letto il {d}",
+    customers: "Riservata ai clienti",
+    checked: "ultima verifica {d}",
+    source: "Fonte",
+    endOk: "Caricando qui fino all'{t}%, arrivi con circa il {n}%",
+    endNo: "Dopo questa serve un'altra sosta",
+    openMaps: "Apri nelle mappe",
+    send: "Invia all'auto",
+    sendStop: "Aggiungi come tappa",
+    sendReplace: "Imposta come destinazione",
+    sending: "Invio…",
+    sent: "Comando inviato. Controlla lo schermo dell'auto: può ignorarlo senza dirlo.",
+    sendError: "Non inviata: {e}",
+    destination: "Destinazione",
+    picked: "Destinazione scelta",
+    forget: "Togli",
+    noDestination: "L'auto non ha una destinazione impostata. Cercala, o tocca la mappa.",
+    search: "Cerca una destinazione",
+    zone: "Zona di Home Assistant",
+    searching: "Cerco…",
+    nothing: "Nessun risultato.",
+    searchFailed: "La ricerca non risponde. Riprova, o tocca la mappa.",
+    searchOff: "Per cercare qualsiasi luogo, attiva la ricerca online nelle opzioni dell'auto.",
+    noPosition: "La posizione dell'auto non è ancora nota: forse dorme.",
+    silent: "L'auto non risponde, forse dorme. Posizione o carica risalgono a: {d}.",
+    noCars: "Nessuna auto: aggiungi l'integrazione EV Charge Finder dalle impostazioni.",
+    unknownCar: "Quest'auto non è più in EV Charge Finder.",
+    notLoaded: "L'auto non è pronta: controlla EV Charge Finder nelle impostazioni.",
+    failed: "Non è stato possibile leggere le colonnine.",
+    noMap: "La mappa richiede Home Assistant 2026.10 o successivo. L'elenco funziona lo stesso.",
+    loading: "Caricamento…",
+    tripOk: "La carica basta",
+    tripLimit: "La carica basta a malapena",
+    tripNo: "La carica non basta",
+    tripUnknown: "Carica o autonomia sconosciute",
+    tripKm: "{n} km",
+    tripAbout: "Circa {n} km",
+    tripArrive: "arrivi con circa il {n}%",
+    tripEmpty: "finisce dopo circa {n} km",
+    stop: "Serve almeno 1 sosta.",
+    stops: "Servono almeno {n} soste.",
+    straight: "Misurata in linea d'aria: la strada vera può passare altrove.",
+    note: "Distanze, carica all'arrivo e prezzi sono stime.",
+    built: "Dati del {d}.",
+    nearbyInfo: "Le colonnine intorno all'auto, su mappa e in elenco.",
+    tripInfo: "Le colonnine lungo la strada verso la destinazione dell'auto.",
+    dashboardInfo: "Colonnine vicine e lungo il viaggio, pronta senza configurare nulla.",
+  },
+};
+
+const SOURCES = { osm: "OpenStreetMap", ocm: "Open Charge Map" };
+const SOCKETS = {
+  type2: "Type 2",
+  ccs2: "CCS2",
+  chademo: "CHAdeMO",
+  tesla: "Tesla",
+  type1: "Type 1",
+  ccs1: "CCS1",
+  type3: "Type 3",
+  schuko: "Schuko",
+};
+const COLORS = { ac: "#1f8a70", dc: "#d9731a", hpc: "#c2255c", unknown: "#7a7f87" };
+const ICONS = { ac: "mdi:ev-plug-type2", dc: "mdi:ev-plug-ccs2", hpc: "mdi:lightning-bolt", unknown: "mdi:help" };
+
+// --- Pure functions ------------------------------------------------------------
+
+export const esc = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Fill the {placeholders} of a text. */
+export const fill = (text, values = {}) =>
+  text.replace(/\{(\w+)\}/g, (all, key) => (key in values ? values[key] : all));
+
+export const textsFor = (language) =>
+  TEXT[String(language || "en").toLowerCase().split(/[-_]/)[0]] || TEXT.en;
+
+/** Class of a station, that gives its colour. */
+export function speed(station) {
+  if (!station.power_kw) return "unknown";
+  if (station.current === "dc") return station.power_kw >= 100 ? "hpc" : "dc";
+  return station.current === "ac" ? "ac" : "unknown";
+}
+
+/** Symbol of a station: the one chosen for its network, or the one of its class. */
+export function symbolHtml(station, symbols, size) {
+  const chosen = (symbols && Object.hasOwn(symbols, station.network) && symbols[station.network]) || {};
+  if (chosen.image) {
+    return `<img src="${esc(chosen.image)}" alt="" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:3px;background:#fff">`;
+  }
+  return `<ha-icon icon="${esc(chosen.icon || ICONS[speed(station)])}" style="--mdc-icon-size:${size}px;display:flex;color:#fff"></ha-icon>`;
+}
+
+/** Choices of a numeric filter: the usual ones plus the one in use. */
+export function choices(usual, current) {
+  const all = new Set(usual);
+  if (Number.isFinite(current)) all.add(current);
+  return [...all].sort((a, b) => a - b);
+}
+
+/** Address that opens a place in the maps of the phone, for the directions. */
+export const mapsUrl = (station) =>
+  "https://www.google.com/maps/dir/?" +
+  new URLSearchParams({
+    api: "1",
+    destination: `${station.latitude},${station.longitude}`,
+    travelmode: "driving",
+  });
+
+/** Distance in km between two places, good enough for a map. */
+export function kmBetween([lat1, lon1], [lat2, lon2]) {
+  const rad = Math.PI / 180;
+  const x = (lon2 - lon1) * rad * Math.cos(((lat1 + lat2) / 2) * rad);
+  return Math.hypot(x, (lat2 - lat1) * rad) * 6371;
+}
+
+/** Cars for the map, the chosen one last; those parked together stand side by side. */
+export function carPins(chosen, others) {
+  const placed = [{ ...chosen, chosen: true, shift: 0 }];
+  for (const car of others) {
+    const together = placed.filter((p) => kmBetween(p.position, car.position) < 0.15).length;
+    placed.push({ ...car, chosen: false, shift: together });
+  }
+  return placed.reverse();
+}
+
+/** Zones of Home Assistant whose name contains a text. */
+export function zonesLike(states, text, detail) {
+  const plain = (value) => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const wanted = plain(text.trim());
+  return Object.values(states || {})
+    .filter((s) => s.entity_id.startsWith("zone.") && Number.isFinite(s.attributes.latitude) && Number.isFinite(s.attributes.longitude))
+    .map((s) => ({ name: s.attributes.friendly_name || s.entity_id, detail, position: [s.attributes.latitude, s.attributes.longitude] }))
+    .filter((p) => plain(p.name).includes(wanted))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 5);
+}
+
+/** What can be sent to the car: a stop only when the car itself has a trip. */
+export function sendModes(device, carHasTrip) {
+  if (!device) return [];
+  return carHasTrip
+    ? [
+        ["next_stop", "sendStop"],
+        ["replace", "sendReplace"],
+      ]
+    : [["replace", "send"]];
+}
+
+/** The message for the search, from what the card shows now. */
+export function searchMessage(car, filters, { along, picked }) {
+  const message = {
+    type: `${DOMAIN}/stations`,
+    config_entry_id: car,
+    along_route: along,
+    reachable_only: filters.reachable,
+    sort: filters.sort,
+    limit: MOST,
+  };
+  if (Number.isFinite(filters.radius)) message.radius = filters.radius;
+  if (Number.isFinite(filters.minPower)) message.min_power = filters.minPower;
+  if (filters.network) message.networks = [filters.network];
+  if (along && picked) message.destination = picked;
+  return message;
+}
+
+/** Title and lines of the box above the trip. */
+export function tripSummary(trip, T, num) {
+  const title = { ok: T.tripOk, limit: T.tripLimit, no: T.tripNo }[trip.reach] || T.tripUnknown;
+  const parts = [fill(trip.road ? T.tripKm : T.tripAbout, { n: num(trip.distance_km) })];
+  if (trip.reach === "ok" || trip.reach === "limit") {
+    parts.push(fill(T.tripArrive, { n: num(trip.battery_on_arrival) }));
+  }
+  if (trip.empty_after_km !== null) parts.push(fill(T.tripEmpty, { n: num(trip.empty_after_km) }));
+  let text = `${parts.join(", ")}.`;
+  if (trip.minimum_stops === 1) text += ` ${T.stop}`;
+  else if (trip.minimum_stops > 1) text += ` ${fill(T.stops, { n: num(trip.minimum_stops) })}`;
+  return { title, text, warning: trip.road ? "" : T.straight };
+}
+
+// --- Cards ---------------------------------------------------------------------
+
+const Base = globalThis.HTMLElement ?? class {};
+
+const CSS = `
+:host { display:block; container-type:inline-size; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+ha-card { padding:12px; color:var(--primary-text-color); }
+.map { height:clamp(260px, 42vh, 460px); border-radius:10px; overflow:hidden; background:var(--secondary-background-color); position:relative; z-index:0; }
+.map ha-map { height:100%; width:100%; }
+.map p { margin:0; padding:16px; }
+.banner { border-radius:10px; padding:12px; margin-bottom:12px; background:var(--secondary-background-color); border-left:4px solid var(--divider-color); }
+.banner b { display:block; }
+.banner.ok { border-color:var(--success-color); }
+.banner.limit { border-color:var(--warning-color); }
+.banner.no { border-color:var(--error-color); }
+.search { position:relative; margin-bottom:12px; }
+.search input { box-sizing:border-box; width:100%; height:44px; font:inherit; font-size:16px; color:inherit; background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:22px; padding:0 16px; }
+.places { position:absolute; z-index:5; left:0; right:0; top:48px; max-height:320px; overflow:auto; background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+.places [role=option] { padding:10px 16px; cursor:pointer; overflow-wrap:anywhere; }
+.places [aria-selected=true], .places [role=option]:hover { background:var(--secondary-background-color); }
+.places p { margin:0; padding:10px 16px; }
+.bar { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+select, .check { height:40px; max-width:100%; font:inherit; font-size:14px; color:inherit; background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:20px; padding:0 12px; }
+.check { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+.check input { width:18px; height:18px; margin:0; accent-color:var(--primary-color); }
+.small { color:var(--secondary-text-color); font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.since { margin:0 0 8px; }
+.count { margin:0 0 4px; }
+ul { list-style:none; margin:0; padding:0; }
+li { border-top:1px solid var(--divider-color); }
+.row { width:100%; display:flex; gap:10px; align-items:center; padding:11px 0; font:inherit; text-align:left; color:inherit; background:none; border:0; cursor:pointer; }
+.grow { flex:1; min-width:0; }
+.right { text-align:right; flex:none; max-width:40%; }
+.name { font-weight:600; overflow-wrap:anywhere; }
+.kw { display:flex; flex-direction:column; align-items:center; gap:2px; flex:none; width:64px; text-align:center; border-radius:8px; padding:6px 0; font-size:13px; font-weight:600; color:#fff; }
+.far .kw { opacity:.45; }
+.open { background:var(--secondary-background-color); border-radius:10px; }
+.open .row, .open .more-info { padding-left:10px; padding-right:10px; }
+.more-info { padding-bottom:12px; display:grid; gap:6px; font-size:14px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.button { min-height:40px; display:inline-flex; align-items:center; font:inherit; font-size:14px; font-weight:500; padding:0 16px; border-radius:20px; border:1px solid var(--primary-color); color:var(--primary-color); background:none; text-decoration:none; cursor:pointer; }
+.button.main { background:var(--primary-color); color:var(--text-primary-color, #fff); }
+.button:disabled { opacity:.5; cursor:default; }
+.link { font:inherit; min-height:40px; border:0; background:none; color:var(--primary-color); cursor:pointer; padding:0 4px; }
+.error { color:var(--error-color); }
+.footer { margin:12px 0 0; }
+:is(button, a, select, input):focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+@container (min-width:800px) {
+  .body { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr); gap:16px; align-items:start; }
+  .map { position:sticky; top:calc(var(--header-height, 56px) + 12px); height:calc(100vh - var(--header-height, 56px) - 48px); min-height:360px; }
+  .bar { margin-top:0; }
+}
+`;
+
+class FinderCard extends Base {
+  constructor() {
+    super();
+    this._filters = { network: "", sort: "distance", reachable: false };
+    this._shown = PAGE;
+    this._dots = new Map();
+    this._token = 0;
+  }
+
+  static getConfigForm() {
+    const T = textsFor(document.documentElement.lang);
+    const number = (max, unit) => ({ number: { min: 0, max, mode: "box", unit_of_measurement: unit } });
+    return {
+      schema: [
+        { name: "car", selector: { config_entry: { integration: DOMAIN } } },
+        { name: "radius", selector: number(300, "km") },
+        { name: "min_power", selector: number(1000, "kW") },
+      ],
+      computeLabel: (field) => ({ car: T.car, radius: T.radius, min_power: T.minPower })[field.name],
+    };
+  }
+
+  setConfig(config) {
+    this._config = config || {};
+    const { radius, min_power: power } = this._config;
+    // A radius of zero finds nothing: it means "as in the options of the car".
+    this._filters.radius = Number(radius) > 0 ? Number(radius) : undefined;
+    this._filters.minPower = power === undefined || power === null ? this.defaultPower : Number(power);
+    if (this._hass && this.isConnected) this._start();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    const language = this._hass?.locale?.language;
+    this._hass = hass;
+    if (this._map) this._map.hass = hass;
+    if (first && this.isConnected) this._start();
+    else if (language !== hass.locale?.language && this._built) {
+      this._build();
+      this._render();
+    }
+  }
+
+  connectedCallback() {
+    if (this._hass && this._config) this._start();
+  }
+
+  disconnectedCallback() {
+    this._stop();
+  }
+
+  getCardSize() {
+    return 12;
+  }
+
+  getGridOptions() {
+    return { columns: "full", min_columns: 6 };
+  }
+
+  get T() {
+    return textsFor(this._hass?.locale?.language || this._hass?.language);
+  }
+
+  num(value, digits = 0) {
+    return Number(value).toLocaleString(this._hass?.locale?.language, { maximumFractionDigits: digits });
+  }
+
+  day(value) {
+    const date = new Date(`${String(value).slice(0, 10)}T12:00:00`);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(this._hass?.locale?.language);
+  }
+
+  /** Date and time, only the time when it is today. */
+  moment(value) {
+    const date = new Date(value);
+    const time = { hour: "2-digit", minute: "2-digit" };
+    const today = date.toDateString() === new Date().toDateString();
+    return date.toLocaleString(this._hass?.locale?.language, today ? time : { day: "numeric", month: "short", ...time });
+  }
+
+  // --- Data
+
+  async _start() {
+    this._stop();
+    this._build();
+    const run = ++this._run || (this._run = 1);
+    const connection = this._hass.connection;
+    this._ready = () => this._start();
+    connection.addEventListener?.("ready", this._ready);
+    this._readyOn = connection;
+    try {
+      this._cars = await this._hass.callWS({ type: `${DOMAIN}/cars` });
+    } catch {
+      if (run === this._run) this._message(this.T.failed);
+      return;
+    }
+    if (run !== this._run) return;
+    this._car = this._chooseCar();
+    this._fillControls();
+    if (!this._car) {
+      this._message(this._config.car && this._cars.length ? this.T.unknownCar : this.T.noCars);
+      return;
+    }
+    // The other cars are followed too: they are on the map.
+    const unsubscribe = await Promise.all(
+      this._cars.map((c) =>
+        connection
+          .subscribeMessage(() => this._changed(), { type: `${DOMAIN}/follow`, config_entry_id: c.entry_id })
+          .catch(() => undefined),
+      ),
+    );
+    if (run !== this._run) {
+      for (const stop of unsubscribe) stop?.();
+      return;
+    }
+    this._unsubscribe = unsubscribe;
+    this._load();
+  }
+
+  _stop() {
+    this._run = (this._run || 0) + 1;
+    this._token += 1;
+    clearTimeout(this._later);
+    this._readyOn?.removeEventListener?.("ready", this._ready);
+    this._readyOn = undefined;
+    const unsubscribe = this._unsubscribe || [];
+    this._unsubscribe = undefined;
+    // After a lost connection there is nothing left to unsubscribe from.
+    for (const stop of unsubscribe) if (stop) Promise.resolve(stop()).catch(() => undefined);
+  }
+
+  _chooseCar() {
+    if (this._config.car) return this._cars.find((c) => c.entry_id === this._config.car);
+    let last = this._wanted;
+    try {
+      last ??= localStorage.getItem(CAR_KEY);
+    } catch {
+      /* no storage: the first car */
+    }
+    return this._cars.find((c) => c.entry_id === last) || this._cars[0];
+  }
+
+  _changed() {
+    // The car that was not ready may be so now: its networks are needed too.
+    if (!this._car.loaded) {
+      this._start();
+      return;
+    }
+    clearTimeout(this._later);
+    this._later = setTimeout(() => this._load(), 200);
+  }
+
+  async _load() {
+    if (!this._car) return;
+    const token = ++this._token;
+    if (!this._data) this._message(this.T.loading);
+    try {
+      const data = await this._hass.callWS(
+        searchMessage(this._car.entry_id, this._filters, { along: this.along, picked: this._picked }),
+      );
+      if (token !== this._token) return;
+      this._data = data;
+    } catch (err) {
+      if (token !== this._token) return;
+      this._data = undefined;
+      this._message(err?.code === "not_loaded" ? this.T.notLoaded : this.T.failed);
+      return;
+    }
+    this._fillControls();
+    this._render();
+  }
+
+  // --- Page
+
+  _build() {
+    const T = this.T;
+    const root = this.shadowRoot || this.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${CSS}</style><ha-card>
+      <div class="banner" role="status" hidden></div>
+      <div class="search" hidden>
+        <input type="search" role="combobox" aria-expanded="false" aria-controls="places" aria-autocomplete="list" autocomplete="off" enterkeyhint="search" maxlength="100" aria-label="${esc(T.search)}" placeholder="${esc(T.search)}">
+        <div class="places" hidden><div id="places" role="listbox" aria-label="${esc(T.search)}"></div><p class="small" role="status" hidden></p></div>
+      </div>
+      <div class="body"><div class="map"></div><div>
+        <div class="bar">
+          <select id="car" aria-label="${esc(T.car)}" hidden></select>
+          <select id="radius" aria-label="${esc(T.radiusLabel)}"></select>
+          <select id="minPower" aria-label="${esc(T.powerLabel)}"></select>
+          <select id="network" aria-label="${esc(T.networkLabel)}"></select>
+          <select id="sort" aria-label="${esc(T.sortLabel)}"></select>
+          <label class="check"><input type="checkbox" id="reachable">${esc(T.reachable)}</label>
+        </div>
+        <p class="since small" hidden></p><p class="count small" aria-live="polite"></p><ul></ul><p class="footer small"></p>
+      </div></div></ha-card>`;
+    this._built = true;
+    this._map = undefined;
+    this._frame = undefined;
+    root.querySelector(".bar").addEventListener("change", (ev) => this._filter(ev.target));
+    root.querySelector("ha-card").addEventListener("click", (ev) => this._click(ev));
+    this.listenSearch();
+    this._fillControls();
+    this._loadMap();
+  }
+
+  $(selector) {
+    return this.shadowRoot.querySelector(selector);
+  }
+
+  _fillControls() {
+    const T = this.T;
+    const used = this._data?.filters;
+    const options = (id, list, value) => {
+      const select = this.$(`#${id}`);
+      const html = list.map(([v, text]) => `<option value="${esc(v)}">${esc(text)}</option>`).join("");
+      if (select._html !== html) select.innerHTML = select._html = html;
+      select.value = String(value);
+    };
+    const radius = this._filters.radius ?? used?.radius;
+    const power = this._filters.minPower ?? used?.min_power ?? 0;
+    options("radius", choices(this.radii, radius).map((n) => [n, fill(this.along ? T.fromRoute : T.within, { n: this.num(n, 1) })]), radius);
+    options("minPower", choices([0, 22, 50, 100, 150], power).map((n) => [n, n ? fill(T.fromPower, { n: this.num(n, 1) }) : T.anyPower]), power);
+    options("network", [["", T.anyNetwork], ...(this._car?.networks || []).map((n) => [n, n])], this._filters.network);
+    options("sort", this.sorts.map(([value, text]) => [value, T[text]]), this._filters.sort);
+    this.$("#reachable").checked = this._filters.reachable;
+    options("car", (this._cars || []).map((c) => [c.entry_id, c.name]), this._car?.entry_id);
+    this.$("#car").hidden = Boolean(this._config.car) || (this._cars || []).length < 2;
+  }
+
+  _filter(control) {
+    if (control.id === "car") {
+      this._switchCar(control.value);
+      return;
+    }
+    const value = control.type === "checkbox" ? control.checked : control.value;
+    this._filters[control.id] = ["radius", "minPower"].includes(control.id) ? Number(value) : value;
+    this._shown = PAGE;
+    if (control.id === "radius") this._frame = undefined;
+    this._load();
+  }
+
+  _switchCar(id) {
+    try {
+      localStorage.setItem(CAR_KEY, id);
+    } catch {
+      /* not remembered: chosen again in _chooseCar */
+    }
+    this._wanted = id;
+    this._data = this._picked = this._pickedName = this._opened = this._sent = undefined;
+    this._filters.network = "";
+    this._start();
+  }
+
+  _click(ev) {
+    const target = ev.target.closest?.("[data-do]");
+    if (!target) return;
+    const { do: what, id, mode } = target.dataset;
+    if (what === "open") this._open(this._opened === id ? undefined : id, true);
+    else if (what === "more") {
+      this._shown += PAGE;
+      this._renderList();
+    } else if (what === "send") this._send(id, mode);
+    else if (what === "forget") this._pick(undefined);
+    else if (what === "place") this._take(this._places[Number(target.dataset.index)]);
+  }
+
+  _message(text) {
+    this.$(".count").textContent = text;
+    this.$("ul").innerHTML = "";
+    this.$("ul")._html = "";
+    this.$(".footer").textContent = "";
+    this.$(".banner").hidden = this.$(".since").hidden = this.$(".search").hidden = true;
+    this._drawMap();
+  }
+
+  _render() {
+    const { car, stations, total, attribution, data_built: built } = this._data || {};
+    if (!stations) return;
+    const T = this.T;
+    this._renderBanner();
+    this.$(".since").hidden = !car.since;
+    if (car.since) this.$(".since").textContent = fill(T.silent, { d: this.moment(car.since) });
+    if (!car.position) this.$(".count").textContent = T.noPosition;
+    else if (this.along && !this._data.trip) this.$(".count").textContent = "";
+    else if (!total) this.$(".count").textContent = T.none;
+    else if (total === 1) this.$(".count").textContent = T.one;
+    else {
+      const text = total > stations.length ? T.capped : T.many;
+      this.$(".count").textContent = fill(text, { n: this.num(total), m: this.num(stations.length) });
+    }
+    const oldest = Object.values(built || {}).filter(Boolean).sort()[0];
+    this.$(".footer").textContent = [T.note, oldest && fill(T.built, { d: this.day(oldest) }), attribution].filter(Boolean).join(" ");
+    this._renderList();
+    this._drawMap();
+  }
+
+  _renderBanner() {}
+
+  listenSearch() {}
+
+  _renderList() {
+    const list = this.$("ul");
+    const stations = this._data?.stations || [];
+    const html =
+      stations.slice(0, this._shown).map((s) => this._row(s)).join("") +
+      (stations.length > this._shown ? `<li><button class="link" data-do="more">${esc(this.T.more)}</button></li>` : "");
+    if (list._html === html) return;
+    // The list is written again when the car moves: the keyboard stays where it was.
+    const focused = this.shadowRoot.activeElement?.dataset?.key;
+    list.innerHTML = list._html = html;
+    if (focused) list.querySelector(`[data-key="${CSS_escape(focused)}"]`)?.focus();
+  }
+
+  _row(s) {
+    const T = this.T;
+    const open = s.id === this._opened;
+    const price = s.price ? fill(T.about, { p: this._price(s.price) }) : T.unknownPrice;
+    const kw = s.power_kw ? `${this.num(s.power_kw)} kW` : "? kW";
+    return `<li class="${open ? "open" : ""} ${s.reach === "no" ? "far" : ""}">
+      <button class="row" data-do="open" data-id="${esc(s.id)}" data-key="${esc(s.id)}" aria-expanded="${open}">
+        <span class="kw" style="background:${COLORS[speed(s)]}"${s.power_kw ? "" : ` title="${esc(T.unknownPower)}"`}>${symbolHtml(s, this._data.symbols, 20)}<span>${kw}</span></span>
+        <span class="grow"><span class="name">${esc(this.title(s))}</span>
+          <span class="small" style="display:block">${esc(this.where(s))}</span></span>
+        <span class="right"><span>${esc(this.reach(s))}</span><span class="small" style="display:block">${esc(price)}</span></span>
+      </button>${open ? this._details(s) : ""}</li>`;
+  }
+
+  _price(price) {
+    const value = new Intl.NumberFormat(this._hass?.locale?.language, { style: "currency", currency: price.currency }).format(price.per_kwh);
+    return `${value}/kWh`;
+  }
+
+  title(s) {
+    const own = s.name && s.name !== s.address && s.name !== s.city ? s.name : "";
+    return s.network || own || this.T.unknownNetwork;
+  }
+
+  address(s) {
+    if (!s.address && s.near) return fill(this.T.near, { a: s.near });
+    if (!s.address && s.id === this._seeking) return this.T.seeking;
+    return [s.address, s.city].filter(Boolean).join(", ") || this.T.noAddress;
+  }
+
+  arrival(s) {
+    if (s.reach === "no") return this.T.outOfReach;
+    if (s.battery_on_arrival === null) return "";
+    return fill(this.T.arrive, { n: this.num(s.battery_on_arrival) });
+  }
+
+  _details(s) {
+    const T = this.T;
+    const sockets = s.sockets.map((k) => {
+      const name = `${k.count ? `${k.count} × ` : ""}${SOCKETS[k.type] || k.type || "?"}`;
+      return k.power_kw ? `${name} ${this.num(k.power_kw, 1)} kW` : name;
+    });
+    const lines = [
+      s.network && s.name !== s.network ? s.name : "",
+      this.detailWhere(s),
+      sockets.length ? `${T.sockets}: ${sockets.join(", ")}` : T.noSockets,
+      T.free,
+      s.access === "customers" ? T.customers : "",
+    ];
+    if (s.price) {
+      const { dated, read_on: read, kind } = s.price;
+      const when = dated ? fill(T.listDated, { d: this.day(dated) }) : fill(T.listRead, { d: this.day(read) });
+      lines.push(fill(kind === "enel_app" ? T.priceEnel : T.priceFrom, { d: when }));
+    }
+    const sources = [...new Set(s.sources.map((x) => SOURCES[x.split(":")[0]] || x))].join(", ");
+    const checked = s.updated ? `, ${fill(T.checked, { d: this.day(s.updated) })}` : "";
+    lines.push(`${T.source}: ${sources}${checked}`);
+    const sent = this._sent?.id === s.id ? this._sent : undefined;
+    const busy = this._sent?.state === "sending";
+    const buttons = sendModes(this._car?.send_device, Boolean(this._data.car.destination)).map(
+      ([mode, text], i) =>
+        `<button class="button ${i ? "" : "main"}" data-do="send" data-mode="${mode}" data-id="${esc(s.id)}" data-key="${esc(`${mode} ${s.id}`)}"${busy ? " disabled" : ""}>${esc(T[text])}</button>`,
+    );
+    return `<div class="more-info">${lines.filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join("")}
+      <div class="actions">${buttons.join("")}<a class="button" href="${esc(mapsUrl(s))}" target="_blank" rel="noreferrer noopener">${esc(T.openMaps)}</a></div>
+      ${sent ? `<div role="status" class="${sent.state === "error" ? "error" : ""}">${esc(sent.text)}</div>` : ""}</div>`;
+  }
+
+  _open(id, fromList) {
+    this._opened = id;
+    if (this._sent?.state !== "sending") this._sent = undefined;
+    const stations = this._data?.stations || [];
+    const index = stations.findIndex((s) => s.id === id);
+    if (index >= this._shown) this._shown = index + 1;
+    this._renderList();
+    if (index < 0) this._frame = undefined; // closed: back to the whole picture
+    this._drawMap();
+    if (index < 0) return;
+    this._seek(stations[index]);
+    if (fromList) {
+      const zoom = Math.max(this._map?.getView?.()?.zoom ?? 0, 14);
+      this._map?.setView([stations[index].latitude, stations[index].longitude], zoom);
+    } else this.$(`[data-key="${CSS_escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  /** Ask where a station without an address is: only when the user opens it. */
+  async _seek(station) {
+    if (station.address || typeof station.near === "string" || !this._data.find_addresses) return;
+    const { id } = station;
+    if (this._seeking === id) return;
+    this._seeking = id;
+    this._renderList();
+    let near;
+    try {
+      ({ near } = await this._hass.callWS({
+        type: `${DOMAIN}/address`,
+        config_entry_id: this._car.entry_id,
+        station_id: id,
+      }));
+    } catch {
+      /* it stays without an address, and is asked again when opened again */
+    }
+    if (this._seeking === id) this._seeking = undefined;
+    // The stations may have been read again meanwhile.
+    const now = this._data?.stations.find((s) => s.id === id);
+    if (now && near !== undefined) now.near = near;
+    this._renderList();
+  }
+
+  async _send(id, mode) {
+    const station = this._data?.stations.find((s) => s.id === id);
+    const device = this._car?.send_device;
+    if (!station || !device || this._sent?.state === "sending") return;
+    this._sent = { id, state: "sending", text: this.T.sending };
+    this._renderList();
+    try {
+      await this._hass.callService(
+        "tesla_dashboard",
+        "navigate",
+        { device_id: device, latitude: station.latitude, longitude: station.longitude, mode },
+        undefined,
+        false,
+      );
+      this._sent = { id, state: "sent", text: this.T.sent };
+    } catch (err) {
+      this._sent = { id, state: "error", text: fill(this.T.sendError, { e: err?.message || "?" }) };
+    }
+    this._renderList();
+  }
+
+  // --- Map
+
+  async _loadMap() {
+    const holder = this.$(".map");
+    const found = await loadHaMap();
+    if (holder !== this.$(".map")) return; // built again meanwhile
+    // The points of the card are the "editable locations" of the map, never editable.
+    if (!found || !("editableLocations" in found.prototype)) {
+      holder.innerHTML = `<p class="small">${esc(this.T.noMap)}</p>`;
+      holder.style.height = "auto";
+      return;
+    }
+    const map = document.createElement("ha-map");
+    map.hass = this._hass;
+    map.clickable = true;
+    map.zoom = 15;
+    withoutDots(map);
+    map.addEventListener("editable-location-clicked", (ev) => {
+      ev.stopPropagation();
+      const { id } = ev.detail;
+      const other = this._data?.other_cars.find((c) => `car:${c.entry_id}` === id);
+      if (other) {
+        if (!this._config.car) this._switchCar(other.entry_id);
+      } else if (this._data?.stations.some((s) => s.id === id)) this._open(id, false);
+    });
+    map.addEventListener("map-clicked", (ev) => {
+      ev.stopPropagation();
+      this.mapClicked(ev.detail.location);
+    });
+    holder.replaceChildren(map);
+    this._map = map;
+    this._drawMap();
+  }
+
+  mapClicked() {}
+
+  _drawMap() {
+    if (!this._map) return;
+    const data = this._data;
+    const stations = data?.stations || [];
+    // The most interesting ones are drawn last, over the others.
+    const places = [...stations].reverse().map((s) => ({
+      id: s.id,
+      location: [s.latitude, s.longitude],
+      element: this._dot(s),
+      elementSize: [28, 28],
+      title: this.title(s),
+      activatable: true,
+    }));
+    const to = this.along && data ? data.car.destination || this._picked : null;
+    if (to) places.push(this._pin("destination", "mdi:flag-checkered", to, this.T.destination));
+    if (data?.car.position) {
+      const { entry_id, name } = this._car;
+      const cars = carPins({ entry_id, name, position: data.car.position, since: data.car.since }, data.other_cars);
+      places.push(...cars.map((car) => this._carPin(car, cars.length > 1)));
+    }
+    this._map.editableLocations = places;
+    this._drawRoute(data);
+    if (data) this._fit(data);
+  }
+
+  _drawRoute(data) {
+    if (!data?.route) {
+      if (this._map.paths?.length) this._map.paths = [];
+      return;
+    }
+    const key = JSON.stringify(data.route);
+    if (this._map._route === key && this._map.paths?.length) return;
+    this._map._route = key;
+    const color = data.trip.road ? getComputedStyle(this).getPropertyValue("--primary-color").trim() || "#03a9f4" : COLORS.unknown;
+    this._map.paths = [{ points: data.route.map((point) => ({ point, timestamp: new Date(0) })), color, fullDatetime: true }];
+  }
+
+  _fit(data) {
+    const { position } = data.car;
+    if (this.along && !data.route) {
+      // Wide enough to find another city, where the destination may be.
+      if (position && this._frame !== "choose") this._map.setView(position, 7);
+      this._frame = position ? "choose" : undefined;
+      return;
+    }
+    // The other cars are framed only when they are in the area searched.
+    const close = data.route || !position ? [] : data.other_cars.filter((c) => kmBetween(position, c.position) <= data.filters.radius);
+    const points = data.route || (position && [position, ...close.map((c) => c.position), ...[...data.stations].sort((a, b) => a.distance_km - b.distance_km).slice(0, FRAMED).map((s) => [s.latitude, s.longitude])]);
+    if (!points?.length) return;
+    // Framed again only for another place or trip, not every time the car moves a bit.
+    const key = (data.route ? [points.at(-1), data.trip.road] : [this._car.entry_id, position.map((x) => x.toFixed(1)), close.map((c) => c.entry_id)]).join();
+    if (key === this._frame) return;
+    this._frame = key;
+    this._map.fitBounds(points, { pad: 0.1, zoom: 15 });
+  }
+
+  // The map keeps a point while its element is the same: only the style changes.
+  _dot(s) {
+    let holder = this._dots.get(s.id);
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.style.cssText = "display:flex;align-items:center;justify-content:center;width:28px;height:28px;cursor:pointer";
+      holder.append(document.createElement("div"));
+      this._dots.set(s.id, holder);
+    }
+    const chosen = s.id === this._opened;
+    const size = chosen ? 28 : speed(s) === "hpc" ? 24 : 20;
+    const symbol = symbolHtml(s, this._data.symbols, size - 8);
+    if (holder._symbol !== symbol) holder.firstChild.innerHTML = holder._symbol = symbol;
+    holder.firstChild.style.cssText =
+      `display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;background:${COLORS[speed(s)]};` +
+      `border:2px solid ${chosen ? "var(--primary-text-color)" : "#fff"};box-shadow:0 1px 3px #0006;opacity:${s.reach === "no" ? 0.45 : 1}`;
+    return holder;
+  }
+
+  _pin(id, icon, location, title) {
+    // The map places the holder: only what is inside may be moved.
+    let element = this._dots.get(id);
+    if (!element) {
+      element = document.createElement("div");
+      element.style.cssText = "width:34px;height:34px";
+      const circle = document.createElement("div");
+      circle.style.cssText =
+        "position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;" +
+        "background:var(--primary-color);color:var(--text-primary-color,#fff);border:2px solid #fff;box-shadow:0 1px 4px #0008";
+      const inner = document.createElement("ha-icon");
+      inner.setAttribute("icon", icon);
+      circle.append(inner);
+      element.append(circle);
+      this._dots.set(id, element);
+    }
+    return { id, location, element, elementSize: [34, 34], title };
+  }
+
+  /** A car: coloured the chosen one, grey the others, with the names if they are many. */
+  _carPin({ entry_id: key, name, position, since, chosen, shift }, named) {
+    const id = `car:${key}`;
+    const pin = this._pin(id, "mdi:car", position, name);
+    const circle = pin.element.firstChild;
+    const { style } = circle;
+    style.background = chosen ? "var(--primary-color)" : "#5f6670";
+    style.left = `${shift * 40}px`;
+    style.cursor = chosen || this._config.car ? "" : "pointer";
+    let label = circle.querySelector("span");
+    if (!label) {
+      label = document.createElement("span");
+      label.style.cssText =
+        "position:absolute;left:50%;transform:translateX(-50%);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" +
+        "padding:1px 6px;border-radius:8px;font-size:11px;line-height:16px;background:#fffd;color:#222;box-shadow:0 1px 2px #0005";
+      circle.append(label);
+    }
+    label.textContent = since ? `${name} · ${this.moment(since)}` : name;
+    // Side by side the names would overlap: every other one goes above.
+    label.style[shift % 2 ? "bottom" : "top"] = "33px";
+    label.style[shift % 2 ? "top" : "bottom"] = "auto";
+    label.style.display = named ? "" : "none";
+    return { ...pin, activatable: !chosen };
+  }
+}
+
+const CSS_escape = (value) => String(value).replace(/["\\]/g, "\\$&");
+
+/** Load the map of Home Assistant, that comes only with its map card. */
+async function loadHaMap() {
+  if (!customElements.get("ha-map")) {
+    try {
+      const helpers = await window.loadCardHelpers();
+      await helpers.createCardElement({ type: "map", entities: ["zone.home"] });
+    } catch {
+      /* the wait below tells whether it came */
+    }
+    await Promise.race([customElements.whenDefined("ha-map"), new Promise((done) => setTimeout(done, 8000))]);
+  }
+  return customElements.get("ha-map");
+}
+
+/**
+ * Draw paths as plain lines. The map is made for the history of a person: it puts a
+ * dot with a time on every point, big on phones, and a road has neither. This reaches
+ * inside the map: if it changes one day, the dots come back and nothing else.
+ */
+export function withoutDots(map) {
+  const plain = (path) => ({ ...path, markers: [] });
+  let engine = map._engine;
+  Object.defineProperty(map, "_engine", {
+    configurable: true,
+    get: () => engine,
+    set: (value) => {
+      engine = value;
+      if (typeof value?.addPath !== "function") return;
+      const add = value.addPath.bind(value);
+      value.addPath = (path) => {
+        const handle = add(plain(path));
+        return { update: (next) => handle.update(plain(next)), remove: () => handle.remove() };
+      };
+    },
+  });
+}
+
+export class NearbyCard extends FinderCard {
+  along = false;
+  radii = [5, 10, 20, 50, 100];
+  sorts = [["distance", "distance"], ["price", "price"], ["power", "power"]];
+  defaultPower = undefined;
+
+  where(s) {
+    return this.address(s);
+  }
+
+  detailWhere(s) {
+    const text = this.arrival(s);
+    return text && text[0].toUpperCase() + text.slice(1);
+  }
+
+  reach(s) {
+    return fill(this.T.away, { n: this.num(s.distance_km, 1) });
+  }
+}
+
+export class TripCard extends FinderCard {
+  along = true;
+  radii = [1, 3, 5, 10];
+  sorts = [["farthest", "farthest"], ["distance", "order"], ["price", "price"], ["power", "power"]];
+  defaultPower = 50;
+
+  constructor() {
+    super();
+    Object.assign(this._filters, { sort: "farthest", reachable: true });
+  }
+
+  where(s) {
+    const detour = s.detour_km < 0.15 ? this.T.onRoute : fill(this.T.detour, { n: this.num(s.detour_km, 1) });
+    return `${fill(this.T.after, { n: this.num(s.distance_km) })}, ${detour}`;
+  }
+
+  detailWhere(s) {
+    const { reserve, target } = this._data.filters;
+    const lines = [this.address(s)];
+    if (s.battery_at_destination !== null && s.reach !== "no") {
+      lines.push(
+        s.battery_at_destination >= reserve
+          ? fill(this.T.endOk, { t: this.num(target), n: this.num(s.battery_at_destination) })
+          : this.T.endNo,
+      );
+    }
+    return lines.join(". ");
+  }
+
+  reach(s) {
+    return this.arrival(s);
+  }
+
+  mapClicked(location) {
+    if (this._data && !this._data.car.destination && this._data.car.position) this._pick(location);
+  }
+
+  _pick(location, name) {
+    this._picked = location;
+    this._pickedName = name;
+    this.$(".search input").value = name || "";
+    this._opened = undefined;
+    this._frame = undefined;
+    this._load();
+  }
+
+  // --- Search of the destination
+
+  listenSearch() {
+    const input = this.$(".search input");
+    input.addEventListener("input", () => this._suggest());
+    input.addEventListener("focus", () => this._suggest());
+    input.addEventListener("blur", () => this._closePlaces());
+    input.addEventListener("keydown", (ev) => this._searchKey(ev));
+    // The field keeps the focus while a place is touched, or the list would close first.
+    this.$(".places").addEventListener("mousedown", (ev) => ev.preventDefault());
+  }
+
+  /** Zones at once; the other places after a pause in the typing. */
+  _suggest() {
+    const T = this.T;
+    const text = this.$(".search input").value.trim();
+    const run = (this._asked = (this._asked || 0) + 1);
+    clearTimeout(this._typing);
+    const zones = text === this._pickedName ? [] : zonesLike(this._hass.states, text, T.zone);
+    if (text.length < 3 || text === this._pickedName) {
+      this._showPlaces(zones, "");
+      return;
+    }
+    if (!this._data?.search_places) {
+      this._showPlaces(zones, T.searchOff);
+      return;
+    }
+    this._showPlaces(zones, T.searching);
+    this._typing = setTimeout(async () => {
+      let found = [];
+      let note = "";
+      try {
+        found = await this._hass.callWS({ type: `${DOMAIN}/places`, config_entry_id: this._car.entry_id, text });
+        if (!found.length && !zones.length) note = T.nothing;
+      } catch {
+        note = T.searchFailed;
+      }
+      if (run === this._asked) this._showPlaces([...zones, ...found], note);
+    }, 350);
+  }
+
+  _showPlaces(places, note) {
+    this._places = places;
+    this._marked = -1;
+    this.$("#places").innerHTML = places
+      .map(
+        (p, i) => `<div role="option" id="place-${i}" aria-selected="false" data-do="place" data-index="${i}">
+          <div class="name">${esc(p.name)}</div><div class="small">${esc(p.detail)}</div></div>`,
+      )
+      .join("");
+    const line = this.$(".places p");
+    line.textContent = note;
+    line.hidden = !note;
+    const open = Boolean(places.length || note);
+    this.$(".places").hidden = !open;
+    const input = this.$(".search input");
+    input.setAttribute("aria-expanded", String(open));
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  _closePlaces() {
+    this._asked = (this._asked || 0) + 1;
+    clearTimeout(this._typing);
+    this._showPlaces([], "");
+  }
+
+  _searchKey(ev) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (step && this._places?.length) {
+      ev.preventDefault();
+      const n = this._places.length;
+      this._marked = this._marked < 0 ? (step > 0 ? 0 : n - 1) : (this._marked + step + n) % n;
+      this.shadowRoot.querySelectorAll("#places [role=option]").forEach((option, i) => {
+        option.setAttribute("aria-selected", String(i === this._marked));
+        if (i === this._marked) option.scrollIntoView({ block: "nearest" });
+      });
+      ev.target.setAttribute("aria-activedescendant", `place-${this._marked}`);
+    } else if (ev.key === "Enter" && this._places?.length) {
+      ev.preventDefault();
+      this._take(this._places[Math.max(0, this._marked)]);
+    } else if (ev.key === "Escape") this._closePlaces();
+  }
+
+  _take(place) {
+    if (!place) return;
+    this._pick(place.position, place.name);
+    this._closePlaces();
+    this.$(".search input").blur();
+  }
+
+  _renderBanner() {
+    const T = this.T;
+    const { car, trip } = this._data;
+    const banner = this.$(".banner");
+    // The car has its own destination now: the chosen one is not needed any more.
+    if (car.destination) this._picked = this._pickedName = undefined;
+    banner.hidden = !car.position;
+    this.$(".search").hidden = !car.position || Boolean(car.destination);
+    if (!trip) {
+      banner.className = "banner";
+      banner.textContent = T.noDestination;
+      return;
+    }
+    const { title, text, warning } = tripSummary(trip, T, (n) => this.num(n));
+    banner.className = `banner ${trip.reach}`;
+    banner.innerHTML = `<b>${esc(title)}</b>${esc(text)}
+      ${warning ? `<div class="small">${esc(warning)}</div>` : ""}
+      ${this._picked ? `<div class="small">${esc(this._pickedName ? `${T.destination}: ${this._pickedName}` : T.picked)} <button class="link" data-do="forget">${esc(T.forget)}</button></div>` : ""}`;
+  }
+}
+
+// --- Dashboard -----------------------------------------------------------------
+
+export class FinderStrategy extends Base {
+  static async generate(_config, hass) {
+    const T = textsFor(hass?.locale?.language || hass?.language);
+    const view = (path, title, icon, card) => ({ path, title, icon, type: "panel", cards: [{ type: `custom:${card}` }] });
+    return {
+      title: T.dashboard,
+      views: [
+        view("nearby", T.nearby, "mdi:ev-station", "ev-charge-finder-nearby-card"),
+        view("trip", T.trip, "mdi:map-marker-path", "ev-charge-finder-trip-card"),
+      ],
+    };
+  }
+}
+
+// --- Registration --------------------------------------------------------------
+
+if (typeof window !== "undefined" && typeof customElements !== "undefined") {
+  const define = (name, cls) => {
+    if (!customElements.get(name)) customElements.define(name, cls);
+  };
+  define("ev-charge-finder-nearby-card", NearbyCard);
+  define("ev-charge-finder-trip-card", TripCard);
+  define("ll-strategy-dashboard-ev-charge-finder", FinderStrategy);
+
+  const T = textsFor(document.documentElement.lang || navigator.language);
+  const add = (list, item, same) => {
+    window[list] = window[list] || [];
+    if (!window[list].some(same)) window[list].push({ ...item, documentationURL: HOME });
+  };
+  for (const [type, title, description] of [
+    ["ev-charge-finder-nearby-card", T.nearby, T.nearbyInfo],
+    ["ev-charge-finder-trip-card", T.trip, T.tripInfo],
+  ]) {
+    add("customCards", { type, name: `EV Charge Finder – ${title}`, description }, (c) => c.type === type);
+  }
+  add(
+    "customStrategies",
+    { type: "ev-charge-finder", strategyType: "dashboard", name: "EV Charge Finder", description: T.dashboardInfo },
+    (c) => c.type === "ev-charge-finder",
+  );
+}

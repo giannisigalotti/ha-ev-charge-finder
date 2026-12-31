@@ -1,0 +1,72 @@
+find_stations:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ev_charge_finder
+    along_route:
+      default: false
+      selector:
+        boolean:
+    radius:
+      selector:
+        number:
+          min: 0.5
+          max: 300
+          step: 0.5
+          mode: box
+          unit_of_measurement: km
+    min_power:
+      selector:
+        number:
+          min: 0
+          max: 400
+          mode: box
+          unit_of_measurement: kW
+    sockets:
+      selector:
+        select:
+          multiple: true
+          translation_key: sockets
+          options: [type2, ccs2, chademo, tesla, type1, ccs1, type3, schuko]
+    networks:
+      example: "Enel, Tesla"
+      selector:
+        text:
+          multiple: true
+    reachable_only:
+      default: false
+      selector:
+        boolean:
+    include_customers_only:
+      default: false
+      selector:
+        boolean:
+    sort:
+      default: distance
+      selector:
+        select:
+          translation_key: sort
+          options: [distance, power, price, farthest]
+    limit:
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 200
+          mode: box
+    latitude:
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box

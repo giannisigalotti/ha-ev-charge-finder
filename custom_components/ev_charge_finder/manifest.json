@@ -1,0 +1,13 @@
+{
+  "domain": "ev_charge_finder",
+  "name": "EV Charge Finder",
+  "codeowners": ["@giannisigalotti"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "websocket_api"],
+  "documentation": "https://github.com/giannisigalotti/ha-ev-charge-finder",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/giannisigalotti/ha-ev-charge-finder/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

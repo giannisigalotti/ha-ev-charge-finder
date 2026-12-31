@@ -1,0 +1,271 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Scegli l'auto",
+        "description": "Queste auto sono già in Home Assistant.",
+        "data": {
+          "car": "Auto"
+        }
+      },
+      "car": {
+        "title": "L'auto",
+        "description": "Scegli le entità che descrivono l'auto. Servono solo carica e posizione.",
+        "data": {
+          "name": "Nome",
+          "battery": "Livello di carica",
+          "location": "Posizione",
+          "range": "Autonomia attuale",
+          "full_range": "Autonomia al 100%",
+          "destination": "Destinazione"
+        },
+        "data_description": {
+          "battery": "Entità con la percentuale di carica.",
+          "location": "Tracker o persona con le coordinate dell'auto.",
+          "range": "Entità con i chilometri che l'auto può ancora fare.",
+          "full_range": "Usata solo se manca l'entità dell'autonomia.",
+          "destination": "Dove va l'auto: il suo navigatore, oppure una zona o una persona di Home Assistant."
+        }
+      },
+      "preferences": {
+        "title": "Cosa cercare",
+        "data": {
+          "radius": "Raggio di ricerca",
+          "min_power": "Potenza minima",
+          "sockets": "Prese utilizzabili dall'auto",
+          "excluded_networks": "Reti da escludere",
+          "reserve": "Carica da conservare all'arrivo",
+          "target": "Ricarica fino a",
+          "route": "Percorso verso la destinazione",
+          "route_url": "Indirizzo del servizio di percorso",
+          "find_addresses": "Cerca gli indirizzi mancanti",
+          "address_url": "Indirizzo del servizio di ricerca",
+          "search_places": "Cerca le destinazioni online",
+          "search_url": "Indirizzo del servizio di ricerca",
+          "symbols": "Simboli delle reti"
+        },
+        "data_description": {
+          "radius": "In linea d'aria.",
+          "min_power": "Con un valore sopra zero si escludono le colonnine di potenza sconosciuta.",
+          "sockets": "Le colonnine con prese sconosciute vengono mostrate comunque.",
+          "excluded_networks": "Scegli una rete o scrivine il nome.",
+          "route": "La strada vera invia partenza e destinazione, arrotondate a circa 100 metri, al servizio indicato sotto. La linea d'aria non invia nulla.",
+          "route_url": "Un server OSRM. Quello predefinito è pubblico e senza garanzie.",
+          "find_addresses": "Quasi tutte le strade arrivano già con i dati. Quando apri una colonnina che ne è priva, la sua posizione viene inviata una sola volta al servizio indicato sotto. La posizione dell'auto non viene mai inviata.",
+          "address_url": "Un server Nominatim. Quello predefinito è quello pubblico di OpenStreetMap, solo per un uso personale leggero (operations.osmfoundation.org/policies/nominatim).",
+          "search_places": "Mentre scrivi una destinazione nella scheda In viaggio, il testo e la zona dell'auto, arrotondata a circa 10 km, vanno al servizio qui sotto. Se è spento vengono suggerite solo le zone di Home Assistant.",
+          "search_url": "Un server Photon. Quello predefinito è pubblico, per un uso moderato e senza garanzie.",
+          "symbols": "Un'icona, o un'immagine che hai messo nella cartella www, al posto del simbolo abituale. Valgono per tutte le auto."
+        }
+      },
+      "reconfigure": {
+        "title": "L'auto",
+        "data": {
+          "battery": "Livello di carica",
+          "location": "Posizione",
+          "range": "Autonomia attuale",
+          "full_range": "Autonomia al 100%",
+          "destination": "Destinazione"
+        },
+        "data_description": {
+          "battery": "Entità con la percentuale di carica.",
+          "location": "Tracker o persona con le coordinate dell'auto.",
+          "range": "Entità con i chilometri che l'auto può ancora fare.",
+          "full_range": "Usata solo se manca l'entità dell'autonomia.",
+          "destination": "Dove va l'auto: il suo navigatore, oppure una zona o una persona di Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "same_entity": "Autonomia e carica non possono essere la stessa entità.",
+      "invalid_url": "Scrivi un indirizzo web completo.",
+      "invalid_image": "Le immagini devono stare in questo Home Assistant: scrivi un indirizzo come /local/logo.png."
+    },
+    "abort": {
+      "already_configured": "Questa auto è già configurata.",
+      "reconfigure_successful": "L'auto è stata aggiornata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cosa cercare",
+        "data": {
+          "radius": "Raggio di ricerca",
+          "min_power": "Potenza minima",
+          "sockets": "Prese utilizzabili dall'auto",
+          "excluded_networks": "Reti da escludere",
+          "reserve": "Carica da conservare all'arrivo",
+          "target": "Ricarica fino a",
+          "route": "Percorso verso la destinazione",
+          "route_url": "Indirizzo del servizio di percorso",
+          "find_addresses": "Cerca gli indirizzi mancanti",
+          "address_url": "Indirizzo del servizio di ricerca",
+          "search_places": "Cerca le destinazioni online",
+          "search_url": "Indirizzo del servizio di ricerca",
+          "symbols": "Simboli delle reti"
+        },
+        "data_description": {
+          "radius": "In linea d'aria.",
+          "min_power": "Con un valore sopra zero si escludono le colonnine di potenza sconosciuta.",
+          "sockets": "Le colonnine con prese sconosciute vengono mostrate comunque.",
+          "excluded_networks": "Scegli una rete o scrivine il nome.",
+          "route": "La strada vera invia partenza e destinazione, arrotondate a circa 100 metri, al servizio indicato sotto. La linea d'aria non invia nulla.",
+          "route_url": "Un server OSRM. Quello predefinito è pubblico e senza garanzie.",
+          "find_addresses": "Quasi tutte le strade arrivano già con i dati. Quando apri una colonnina che ne è priva, la sua posizione viene inviata una sola volta al servizio indicato sotto. La posizione dell'auto non viene mai inviata.",
+          "address_url": "Un server Nominatim. Quello predefinito è quello pubblico di OpenStreetMap, solo per un uso personale leggero (operations.osmfoundation.org/policies/nominatim).",
+          "search_places": "Mentre scrivi una destinazione nella scheda In viaggio, il testo e la zona dell'auto, arrotondata a circa 10 km, vanno al servizio qui sotto. Se è spento vengono suggerite solo le zone di Home Assistant.",
+          "search_url": "Un server Photon. Quello predefinito è pubblico, per un uso moderato e senza garanzie.",
+          "symbols": "Un'icona, o un'immagine che hai messo nella cartella www, al posto del simbolo abituale. Valgono per tutte le auto."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Scrivi un indirizzo web completo.",
+      "invalid_image": "Le immagini devono stare in questo Home Assistant: scrivi un indirizzo come /local/logo.png."
+    }
+  },
+  "selector": {
+    "car": {
+      "options": {
+        "other": "Un'altra auto"
+      }
+    },
+    "route": {
+      "options": {
+        "straight": "Linea d'aria, non esce nulla da Home Assistant",
+        "road": "Strada vera, da un servizio esterno"
+      }
+    },
+    "sockets": {
+      "options": {
+        "type2": "Tipo 2",
+        "ccs2": "CCS Combo 2",
+        "chademo": "CHAdeMO",
+        "tesla": "Tesla",
+        "type1": "Tipo 1",
+        "ccs1": "CCS Combo 1",
+        "type3": "Tipo 3",
+        "schuko": "Schuko"
+      }
+    },
+    "sort": {
+      "options": {
+        "distance": "Prima le più vicine",
+        "power": "Prima le più potenti",
+        "price": "Prima le più economiche",
+        "farthest": "Lungo il percorso, prima la sosta sicura più avanti"
+      }
+    },
+    "symbols": {
+      "fields": {
+        "network": {
+          "name": "Rete"
+        },
+        "icon": {
+          "name": "Icona"
+        },
+        "image": {
+          "name": "Immagine",
+          "description": "Per esempio /local/logo.png, per il file www/logo.png. Viene usata al posto dell'icona."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "enough_battery": {
+        "name": "Carica sufficiente",
+        "state": {
+          "on": "Sì",
+          "off": "No"
+        }
+      }
+    },
+    "sensor": {
+      "nearest_station": {
+        "name": "Colonnina adatta più vicina"
+      },
+      "reachable_stations": {
+        "name": "Colonnine raggiungibili",
+        "unit_of_measurement": "colonnine"
+      },
+      "battery_on_arrival": {
+        "name": "Carica all'arrivo"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_car": {
+      "message": "Questa auto non esiste in EV Charge Finder."
+    },
+    "car_not_loaded": {
+      "message": "L'auto non è caricata."
+    },
+    "no_route": {
+      "message": "Non c'è un viaggio: l'auto non ha una destinazione."
+    },
+    "no_position": {
+      "message": "La posizione dell'auto non è nota."
+    },
+    "no_data": {
+      "message": "I file delle colonnine non sono ancora disponibili."
+    }
+  },
+  "services": {
+    "find_stations": {
+      "name": "Trova colonnine",
+      "description": "Restituisce le colonnine vicino all'auto, lungo il viaggio o vicino a un punto.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Auto",
+          "description": "L'auto per cui cercare."
+        },
+        "along_route": {
+          "name": "Lungo il viaggio",
+          "description": "Cerca lungo il percorso verso la destinazione."
+        },
+        "radius": {
+          "name": "Raggio",
+          "description": "Distanza dall'auto, oppure dal percorso."
+        },
+        "min_power": {
+          "name": "Potenza minima",
+          "description": "Esclude le colonnine più lente."
+        },
+        "sockets": {
+          "name": "Prese",
+          "description": "Prese accettate."
+        },
+        "networks": {
+          "name": "Reti",
+          "description": "Solo queste reti."
+        },
+        "reachable_only": {
+          "name": "Solo raggiungibili",
+          "description": "Esclude quelle oltre la carica attuale."
+        },
+        "include_customers_only": {
+          "name": "Includi quelle per clienti",
+          "description": "Anche hotel, negozi e simili, riservate ai clienti."
+        },
+        "sort": {
+          "name": "Ordine",
+          "description": "Come ordinare i risultati."
+        },
+        "limit": {
+          "name": "Quante",
+          "description": "Numero massimo di risultati."
+        },
+        "latitude": {
+          "name": "Latitudine",
+          "description": "Cerca vicino a questo punto invece che all'auto."
+        },
+        "longitude": {
+          "name": "Longitudine",
+          "description": "Cerca vicino a questo punto invece che all'auto."
+        }
+      }
+    }
+  }
+}

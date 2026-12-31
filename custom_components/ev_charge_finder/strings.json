@@ -1,0 +1,271 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose the car",
+        "description": "These cars were found in Home Assistant.",
+        "data": {
+          "car": "Car"
+        }
+      },
+      "car": {
+        "title": "The car",
+        "description": "Choose the entities that describe the car. Only battery and position are required.",
+        "data": {
+          "name": "Name",
+          "battery": "Battery level",
+          "location": "Position",
+          "range": "Current range",
+          "full_range": "Range at 100%",
+          "destination": "Destination"
+        },
+        "data_description": {
+          "battery": "Entity with the battery percentage.",
+          "location": "Tracker or person with the coordinates of the car.",
+          "range": "Entity with the distance the car can still drive.",
+          "full_range": "Used only when there is no range entity.",
+          "destination": "Where the car is going: its navigation, or a zone or person of Home Assistant."
+        }
+      },
+      "preferences": {
+        "title": "What to look for",
+        "data": {
+          "radius": "Search radius",
+          "min_power": "Minimum power",
+          "sockets": "Sockets the car can use",
+          "excluded_networks": "Networks to leave out",
+          "reserve": "Battery to keep on arrival",
+          "target": "Charge up to",
+          "route": "Route to the destination",
+          "route_url": "Address of the route service",
+          "find_addresses": "Find missing addresses",
+          "address_url": "Address of the address service",
+          "search_places": "Search destinations online",
+          "search_url": "Address of the search service",
+          "symbols": "Symbols of the networks"
+        },
+        "data_description": {
+          "radius": "As the crow flies.",
+          "min_power": "With a value above zero, stations of unknown power are left out.",
+          "sockets": "Stations with unknown sockets are shown anyway.",
+          "excluded_networks": "Choose a network or type its name.",
+          "route": "The real road sends the start and the destination, rounded to about 100 metres, to the service below. The straight line sends nothing.",
+          "route_url": "An OSRM server. The default one is public, without guarantees.",
+          "find_addresses": "Most streets come with the data. When you open a station that has none, its position is sent to the service below, once. The position of the car is never sent.",
+          "address_url": "A Nominatim server. The default one is the public one of OpenStreetMap, for light personal use only (operations.osmfoundation.org/policies/nominatim).",
+          "search_places": "While you type a destination in the Trip card, the text and the area of the car, rounded to about 10 km, are sent to the service below. Turned off, only the zones of Home Assistant are suggested.",
+          "search_url": "A Photon server. The default one is public, for moderate use and without guarantees.",
+          "symbols": "An icon, or an image you have put in the www folder, in place of the usual symbol. They are used for all the cars."
+        }
+      },
+      "reconfigure": {
+        "title": "The car",
+        "data": {
+          "battery": "Battery level",
+          "location": "Position",
+          "range": "Current range",
+          "full_range": "Range at 100%",
+          "destination": "Destination"
+        },
+        "data_description": {
+          "battery": "Entity with the battery percentage.",
+          "location": "Tracker or person with the coordinates of the car.",
+          "range": "Entity with the distance the car can still drive.",
+          "full_range": "Used only when there is no range entity.",
+          "destination": "Where the car is going: its navigation, or a zone or person of Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "same_entity": "Range and battery cannot be the same entity.",
+      "invalid_url": "Write a full web address.",
+      "invalid_image": "Images must be in this Home Assistant: write an address like /local/logo.png."
+    },
+    "abort": {
+      "already_configured": "This car is already set up.",
+      "reconfigure_successful": "The car was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "What to look for",
+        "data": {
+          "radius": "Search radius",
+          "min_power": "Minimum power",
+          "sockets": "Sockets the car can use",
+          "excluded_networks": "Networks to leave out",
+          "reserve": "Battery to keep on arrival",
+          "target": "Charge up to",
+          "route": "Route to the destination",
+          "route_url": "Address of the route service",
+          "find_addresses": "Find missing addresses",
+          "address_url": "Address of the address service",
+          "search_places": "Search destinations online",
+          "search_url": "Address of the search service",
+          "symbols": "Symbols of the networks"
+        },
+        "data_description": {
+          "radius": "As the crow flies.",
+          "min_power": "With a value above zero, stations of unknown power are left out.",
+          "sockets": "Stations with unknown sockets are shown anyway.",
+          "excluded_networks": "Choose a network or type its name.",
+          "route": "The real road sends the start and the destination, rounded to about 100 metres, to the service below. The straight line sends nothing.",
+          "route_url": "An OSRM server. The default one is public, without guarantees.",
+          "find_addresses": "Most streets come with the data. When you open a station that has none, its position is sent to the service below, once. The position of the car is never sent.",
+          "address_url": "A Nominatim server. The default one is the public one of OpenStreetMap, for light personal use only (operations.osmfoundation.org/policies/nominatim).",
+          "search_places": "While you type a destination in the Trip card, the text and the area of the car, rounded to about 10 km, are sent to the service below. Turned off, only the zones of Home Assistant are suggested.",
+          "search_url": "A Photon server. The default one is public, for moderate use and without guarantees.",
+          "symbols": "An icon, or an image you have put in the www folder, in place of the usual symbol. They are used for all the cars."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Write a full web address.",
+      "invalid_image": "Images must be in this Home Assistant: write an address like /local/logo.png."
+    }
+  },
+  "selector": {
+    "car": {
+      "options": {
+        "other": "Another car"
+      }
+    },
+    "route": {
+      "options": {
+        "straight": "Straight line, nothing leaves Home Assistant",
+        "road": "Real road, from an external service"
+      }
+    },
+    "sockets": {
+      "options": {
+        "type2": "Type 2",
+        "ccs2": "CCS Combo 2",
+        "chademo": "CHAdeMO",
+        "tesla": "Tesla",
+        "type1": "Type 1",
+        "ccs1": "CCS Combo 1",
+        "type3": "Type 3",
+        "schuko": "Schuko"
+      }
+    },
+    "sort": {
+      "options": {
+        "distance": "Nearest first",
+        "power": "Fastest first",
+        "price": "Cheapest first",
+        "farthest": "Farthest safe stop first, along the route"
+      }
+    },
+    "symbols": {
+      "fields": {
+        "network": {
+          "name": "Network"
+        },
+        "icon": {
+          "name": "Icon"
+        },
+        "image": {
+          "name": "Image",
+          "description": "For example /local/logo.png, for the file www/logo.png. It is used in place of the icon."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "enough_battery": {
+        "name": "Enough battery",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      }
+    },
+    "sensor": {
+      "nearest_station": {
+        "name": "Nearest suitable station"
+      },
+      "reachable_stations": {
+        "name": "Reachable stations",
+        "unit_of_measurement": "stations"
+      },
+      "battery_on_arrival": {
+        "name": "Battery on arrival"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_car": {
+      "message": "There is no such car in EV Charge Finder."
+    },
+    "car_not_loaded": {
+      "message": "The car is not loaded."
+    },
+    "no_route": {
+      "message": "There is no trip: the car has no destination."
+    },
+    "no_position": {
+      "message": "The position of the car is not known."
+    },
+    "no_data": {
+      "message": "The charging station files are not available yet."
+    }
+  },
+  "services": {
+    "find_stations": {
+      "name": "Find stations",
+      "description": "Returns the charging stations around the car, along its trip or around a place.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Car",
+          "description": "The car to search for."
+        },
+        "along_route": {
+          "name": "Along the trip",
+          "description": "Search along the route to the destination."
+        },
+        "radius": {
+          "name": "Radius",
+          "description": "Distance from the car, or from the route."
+        },
+        "min_power": {
+          "name": "Minimum power",
+          "description": "Leaves out the slower stations."
+        },
+        "sockets": {
+          "name": "Sockets",
+          "description": "Accepted sockets."
+        },
+        "networks": {
+          "name": "Networks",
+          "description": "Only these networks."
+        },
+        "reachable_only": {
+          "name": "Reachable only",
+          "description": "Leaves out those beyond the current battery."
+        },
+        "include_customers_only": {
+          "name": "Include those for customers",
+          "description": "Also hotels, shops and similar, reserved to customers."
+        },
+        "sort": {
+          "name": "Order",
+          "description": "How to order the results."
+        },
+        "limit": {
+          "name": "How many",
+          "description": "Maximum number of results."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Search around this place instead of the car."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Search around this place instead of the car."
+        }
+      }
+    }
+  }
+}

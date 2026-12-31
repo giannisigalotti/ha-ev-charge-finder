@@ -1,0 +1,213 @@
+{
+  "read_on": "2026-12-29",
+  "currency": "EUR",
+  "networks": {
+    "ewiva": {
+      "name": "Ewiva",
+      "match": "ewiva",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.82
+      },
+      "hpc_from": 100,
+      "kind": "operator",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "plenitude": {
+      "name": "Plenitude",
+      "match": "be ?charge|plenitude",
+      "prices": {
+        "ac": 0.65,
+        "dc": 0.85,
+        "hpc": 0.9
+      },
+      "hpc_from": 75,
+      "kind": "operator",
+      "url": "https://eniplenitude.com/mobilita-elettrica/tariffe-ricarica-auto-elettrica"
+    },
+    "tesla": {
+      "name": "Tesla",
+      "match": "tesla"
+    },
+    "ionity": {
+      "name": "Ionity",
+      "match": "ionity",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.85,
+        "hpc": 0.85
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "a2a": {
+      "name": "A2A",
+      "match": "a2a|\\be-?moving",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "hera": {
+      "name": "Hera",
+      "match": "\\bhera\\b",
+      "prices": {
+        "ac": 0.75,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "duferco": {
+      "name": "Duferco",
+      "match": "duferco",
+      "prices": {
+        "ac": 0.74,
+        "dc": 0.74,
+        "hpc": 0.79
+      },
+      "hpc_from": 100,
+      "kind": "operator",
+      "url": "https://dufercoenergia.com/dufercomobility/servizi-ricarica/"
+    },
+    "repower": {
+      "name": "Repower",
+      "match": "repower|\\bdina\\b",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "alperia": {
+      "name": "Neogy",
+      "match": "alperia|neogy",
+      "prices": {
+        "ac": 0.67,
+        "dc": 0.79,
+        "hpc": 0.98
+      },
+      "hpc_from": 100,
+      "kind": "operator",
+      "url": "https://www.neogy.it/rete-di-ricarica/direct-payment.html",
+      "postcode_prices": {
+        "39": {
+          "ac": 0.45,
+          "dc": 0.55,
+          "hpc": 0.55
+        }
+      }
+    },
+    "freetox": {
+      "name": "Free To X",
+      "match": "free ?to ?x",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "atlante": {
+      "name": "Atlante",
+      "match": "\\batlante\\b",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.82,
+        "hpc": 0.88
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "electra": {
+      "name": "Electra",
+      "match": "\\belectra\\b",
+      "prices": {
+        "ac": 0.83,
+        "dc": 0.83,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "lidl": {
+      "name": "Lidl",
+      "match": "\\blidl\\b"
+    },
+    "powy": {
+      "name": "Powy",
+      "match": "powy",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.93,
+        "hpc": 1.0
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "electrip": {
+      "name": "Electrip",
+      "match": "electrip",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "acea": {
+      "name": "Acea",
+      "match": "\\bacea\\b",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.83
+      },
+      "hpc_from": 100,
+      "kind": "enel_app",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    },
+    "enelx": {
+      "name": "Enel",
+      "match": "\\benel",
+      "prices": {
+        "ac": 0.73,
+        "dc": 0.79,
+        "hpc": 0.82
+      },
+      "hpc_from": 100,
+      "kind": "operator",
+      "dated": "2026-12-01",
+      "url": "https://www.enel.it/content/dam/asset/documenti/enel-x-way/tariffe-abbonamenti/enelx-piani-di-ricarica.pdf"
+    }
+  }
+}

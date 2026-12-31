@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "enough_battery": {
+        "default": "mdi:battery-alert-variant-outline",
+        "state": { "on": "mdi:battery-check-outline" }
+      }
+    },
+    "sensor": {
+      "battery_on_arrival": { "default": "mdi:flag-checkered" },
+      "nearest_station": { "default": "mdi:ev-station" },
+      "reachable_stations": { "default": "mdi:map-marker-distance" }
+    }
+  },
+  "services": { "find_stations": { "service": "mdi:map-search-outline" } }
+}
