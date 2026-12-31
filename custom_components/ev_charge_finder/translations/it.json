@@ -187,8 +187,7 @@
         "name": "Colonnina adatta più vicina"
       },
       "reachable_stations": {
-        "name": "Colonnine raggiungibili",
-        "unit_of_measurement": "colonnine"
+        "name": "Colonnine raggiungibili"
       },
       "battery_on_arrival": {
         "name": "Carica all'arrivo"

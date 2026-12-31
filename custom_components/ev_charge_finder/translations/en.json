@@ -187,8 +187,7 @@
         "name": "Nearest suitable station"
       },
       "reachable_stations": {
-        "name": "Reachable stations",
-        "unit_of_measurement": "stations"
+        "name": "Reachable stations"
       },
       "battery_on_arrival": {
         "name": "Battery on arrival"

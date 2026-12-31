@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import re
+from types import SimpleNamespace
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
@@ -11,6 +13,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.ev_charge_finder import routing
 from custom_components.ev_charge_finder.const import (
     DATA_URL,
     DEFAULT_ROUTE_URL,
@@ -64,6 +67,21 @@ async def test_sensors(hass, entry) -> None:
     assert hass.states.get(REACHABLE).state == "1"
     assert hass.states.get(ENOUGH).state == "unknown"
     assert hass.states.get(ARRIVAL).state == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("language", "unit"),
+    [("en", "stations"), ("it", "colonnine"), ("de", "stations")],
+)
+async def test_unit_follows_the_language(hass, entry, language, unit) -> None:
+    hass.config.language = language
+    await setup(hass, entry)
+    states = [
+        state
+        for state in hass.states.async_all("sensor")
+        if state.attributes.get("unit_of_measurement") == unit
+    ]
+    assert [state.state for state in states] == ["1"]
 
 
 async def test_trip_follows_the_car(hass, entry, car) -> None:
@@ -166,6 +184,33 @@ async def test_road_is_asked_once_and_rounded(hass, entry, car, aioclient_mock) 
     await settle(hass)
     assert entry.runtime_data.data.trip.km == pytest.approx(25, abs=0.1)
     assert aioclient_mock.call_count == 1
+
+
+async def test_road_is_asked_again_off_the_route(
+    hass, entry, car, aioclient_mock, monkeypatch
+) -> None:
+    now = 1000.0
+    monkeypatch.setattr(routing, "time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(routing, "PACE", 0)
+    aioclient_mock.get(re.compile(f"{DEFAULT_ROUTE_URL}/.*"), json=ROAD)
+    hass.config_entries.async_update_entry(entry, options={"route": "road"})
+
+    async def drive(lat: float, lon: float) -> int:
+        car(lat=lat, lon=lon, to=(45.4, 9.0))
+        await settle(hass)
+        assert entry.runtime_data.data.trip.exact
+        return aioclient_mock.call_count
+
+    car(to=(45.4, 9.0))
+    await setup(hass, entry)
+    assert aioclient_mock.call_count == 1
+    now += 61
+    assert await drive(45.1, 9.002) == 1  # about 160 metres off: the same road
+    assert await drive(45.1, 9.007) == 2  # about 550 metres off
+    assert await drive(45.1, 9.014) == 2  # too soon: the old road stays
+    now += 61
+    assert await drive(45.1, 9.0085) == 2  # hardly moved since the last question
+    assert await drive(45.1, 9.014) == 3
 
 
 async def test_nothing_leaves_with_the_straight_line(

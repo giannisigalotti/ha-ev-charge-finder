@@ -9,6 +9,7 @@ import time
 import aiohttp
 
 from .const import DOMAIN
+from .models import distance_km
 from .trip import Point, Route, locate, make_route, straight_route
 
 _LOGGER = logging.getLogger(__name__)
@@ -16,8 +17,10 @@ _LOGGER = logging.getLogger(__name__)
 TIMEOUT = aiohttp.ClientTimeout(total=20)
 # Enough for the road, without giving the exact address away.
 DECIMALS = 3
-OFF_ROUTE_KM = 2  # farther than this, the road is asked again
-ROUTE_PAUSE = 300  # seconds between two questions for the same destination
+OFF_ROUTE_KM = 0.3  # farther than this, the road is asked again
+LOST_KM = 2  # farther than this, the old road is not even shown
+ASK_PAUSE = 60  # seconds between two questions for the same destination
+ERROR_PAUSE = 300  # the same, after the service gave no road
 PACE = 1  # seconds between two questions of this Home Assistant
 
 
@@ -81,6 +84,7 @@ class RouteKeeper:
         self._lock = asyncio.Lock()
         self._road: Route | None = None
         self._to: Point | None = None
+        self._from: Point | None = None  # where the road was asked from
         self._ask_after = 0.0
 
     async def async_get(self, start: Point, end: Point) -> tuple[Route, float]:
@@ -89,15 +93,25 @@ class RouteKeeper:
             return straight_route(start, end), 0
         async with self._lock:
             if self._to != end:
-                self._road, self._to, self._ask_after = None, end, 0.0
-            if self._road and (place := locate(self._road, *start, OFF_ROUTE_KM)):
+                self._road, self._to, self._from = None, end, None
+                self._ask_after = 0.0
+            place = locate(self._road, *start, LOST_KM) if self._road else None
+            if self._road and place and place[0] <= OFF_ROUTE_KM:
                 return self._road, place[1]
-            if time.monotonic() >= self._ask_after:
-                self._ask_after = time.monotonic() + ROUTE_PAUSE
+            # A car parked away from any road would get the same answer again.
+            moved = (
+                self._from is None or distance_km(*self._from, *start) > OFF_ROUTE_KM
+            )
+            if moved and time.monotonic() >= self._ask_after:
                 try:
                     self._road = await self._service.async_ask(self._url, start, end)
                 except RouteError as err:
+                    self._ask_after = time.monotonic() + ERROR_PAUSE
                     _LOGGER.warning("No road from the route service: %s", err)
                 else:
+                    self._from = start
+                    self._ask_after = time.monotonic() + ASK_PAUSE
                     return self._road, 0
+            if self._road and place:
+                return self._road, place[1]
         return straight_route(start, end), 0

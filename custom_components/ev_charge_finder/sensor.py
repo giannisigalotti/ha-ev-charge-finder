@@ -16,6 +16,9 @@ from .output import found_dict
 
 PARALLEL_UPDATES = 0
 MAX_STATE = 255
+# Home Assistant always takes a translated unit from the English file, so the
+# unit is chosen here from the language of the installation.
+STATION_UNITS = {"en": "stations", "it": "colonnine"}
 
 
 async def async_setup_entry(
@@ -64,6 +67,10 @@ class ReachableStations(FinderEntity, SensorEntity):
     def __init__(self, coordinator: FinderCoordinator) -> None:
         """Set the key."""
         super().__init__(coordinator, "reachable_stations")
+        language = coordinator.hass.config.language.partition("-")[0]
+        self._attr_native_unit_of_measurement = STATION_UNITS.get(
+            language, STATION_UNITS["en"]
+        )
 
     @property
     def native_value(self) -> int | None:
