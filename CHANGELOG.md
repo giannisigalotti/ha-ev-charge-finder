@@ -2,6 +2,21 @@
 
 All notable changes to EV Charge Finder.
 
+## 0.2.0 - 2027-01-02
+
+- Both cards show the numbers of the car above the map: battery, range, and on a trip the
+  distance, the battery on arrival and the time.
+- The battery on arrival follows the consumption measured on the last kilometres, and the
+  kilometres driven since the battery was last read. What a Tesla expects is shown next to it.
+- The list can be whole, a narrow column, or hidden to leave room for the map.
+- The map can turn the way the car goes while it is followed, and has a choice of backgrounds.
+- The route is drawn wider. The nearest station stands out on the map and in the list, and the
+  one you open has its name on the map.
+- An icon or an image for each car, in its options.
+- **Trip** lists the stations in road order from the start.
+- Fixed: the stations were not updated while driving when the answers were slow, and disappeared
+  from the map after a search of the destination.
+
 ## 0.1.2 - 2026-12-31
 
 - **Trip** card: where a station can be sent to the car, the destination chosen on the card can
