@@ -36,6 +36,8 @@ CONF_ADDRESS_URL = "address_url"
 CONF_SEARCH_PLACES = "search_places"
 CONF_SEARCH_URL = "search_url"
 CONF_SYMBOLS = "symbols"
+CONF_CAR_ICON = "car_icon"
+CONF_CAR_IMAGE = "car_image"
 
 ROUTE_STRAIGHT = "straight"
 ROUTE_ROAD = "road"

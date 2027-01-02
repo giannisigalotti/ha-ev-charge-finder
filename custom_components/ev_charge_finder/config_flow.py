@@ -36,6 +36,8 @@ from yarl import URL
 from .const import (
     CONF_ADDRESS_URL,
     CONF_BATTERY,
+    CONF_CAR_ICON,
+    CONF_CAR_IMAGE,
     CONF_DESTINATION,
     CONF_EXCLUDED_NETWORKS,
     CONF_FIND_ADDRESSES,
@@ -137,6 +139,14 @@ def _preferences_schema(values: Mapping[str, Any], networks: list[str]) -> vol.S
             field(CONF_ADDRESS_URL): TextSelector(),
             field(CONF_SEARCH_PLACES): BooleanSelector(),
             field(CONF_SEARCH_URL): TextSelector(),
+            vol.Optional(
+                CONF_CAR_ICON,
+                description={"suggested_value": values.get(CONF_CAR_ICON)},
+            ): IconSelector(),
+            vol.Optional(
+                CONF_CAR_IMAGE,
+                description={"suggested_value": values.get(CONF_CAR_IMAGE)},
+            ): TextSelector(),
             field(CONF_SYMBOLS): ObjectSelector(
                 ObjectSelectorConfig(
                     fields={
@@ -171,6 +181,10 @@ def _is_url(text: str) -> bool:
     return url.scheme in ("http", "https") and bool(url.host)
 
 
+def _is_local(image: str | None) -> bool:
+    return not image or (image.startswith("/") and not image.startswith(("//", "/\\")))
+
+
 def _preferences_errors(user_input: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
     if user_input[CONF_ROUTE] == ROUTE_ROAD and not _is_url(user_input[CONF_ROUTE_URL]):
@@ -180,9 +194,10 @@ def _preferences_errors(user_input: Mapping[str, Any]) -> dict[str, str]:
     if user_input[CONF_SEARCH_PLACES] and not _is_url(user_input[CONF_SEARCH_URL]):
         errors[CONF_SEARCH_URL] = "invalid_url"
     # Only images of this Home Assistant: others would tell who is looking.
-    images = [s.get("image") or "/" for s in user_input[CONF_SYMBOLS]]
-    if any(not i.startswith("/") or i.startswith(("//", "/\\")) for i in images):
+    if not all(_is_local(s.get("image")) for s in user_input[CONF_SYMBOLS]):
         errors[CONF_SYMBOLS] = "invalid_image"
+    if not _is_local(user_input.get(CONF_CAR_IMAGE)):
+        errors[CONF_CAR_IMAGE] = "invalid_image"
     return errors
 
 

@@ -65,13 +65,19 @@ async def test_any_car(hass, data_files, car) -> None:
     )
     assert result["errors"] == {"route_url": "invalid_url"}
     symbol = {"network": "Enel", "image": "https://example.com/a.png"}
-    wrong = {"find_addresses": True, "address_url": "nowhere", "symbols": [symbol]}
+    wrong = {
+        "find_addresses": True,
+        "address_url": "nowhere",
+        "symbols": [symbol],
+        "car_image": "//x/a.png",
+    }
     wrong |= {"search_places": True, "search_url": "nowhere"}
     result = await go(hass, result, {**DEFAULT_OPTIONS, **wrong})
     assert result["errors"] == {
         "address_url": "invalid_url",
         "search_url": "invalid_url",
         "symbols": "invalid_image",
+        "car_image": "invalid_image",
     }
     result = await go(hass, result, DEFAULT_OPTIONS)
     assert result["type"] is FlowResultType.CREATE_ENTRY

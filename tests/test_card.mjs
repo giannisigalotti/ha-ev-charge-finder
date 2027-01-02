@@ -5,12 +5,17 @@ import { test } from "node:test";
 import {
   FinderStrategy,
   TripCard,
+  bearing,
   carPins,
   choices,
+  consumptionNote,
   esc,
   fill,
+  hudTiles,
   livePosition,
   mapsUrl,
+  nearestStation,
+  routeBearing,
   searchMessage,
   sendModes,
   speed,
@@ -111,7 +116,9 @@ test("follow: the car stays in the middle, and the points are not made again", (
   const moves = [];
   const state = (latitude, longitude) => ({ state: "not_home", attributes: { latitude, longitude } });
   Object.assign(card, {
-    _places: [{ id: "osm:1" }],
+    _pins: [{ id: "osm:1" }],
+    _places: [{ name: "a place suggested while searching" }],
+    _view: {},
     _cars: [{ entry_id: "a", location: "device_tracker.a" }],
     _car: { entry_id: "a", name: "A" },
     _data: { car: { position: [45, 9], since: null }, other_cars: [] },
@@ -133,6 +140,116 @@ test("follow: the car stays in the middle, and the points are not made again", (
   card._follow(false);
   card._moved();
   assert.deepEqual(moves, []);
+});
+
+test("follow with the map turned: the car heads up, further down the map", () => {
+  const card = Object.create(TripCard.prototype);
+  const eased = [];
+  const camera = { easeTo: (x) => eased.push(x), getBearing: () => 0, getZoom: () => 9 };
+  Object.assign(card, {
+    _view: { headUp: true },
+    _cars: [{ entry_id: "a", location: "device_tracker.a" }],
+    _car: { entry_id: "a" },
+    _data: { car: { position: [45, 9] }, route: [[45, 8.9], [45, 9.2]] },
+    _hass: { states: {} },
+    _map: { _engine: { _map: camera }, getView: () => ({ zoom: 10 }) },
+    _renderFollow() {},
+    $: () => ({ clientHeight: 500 }),
+  });
+  card._follow(true);
+  const first = eased.pop();
+  assert.deepEqual([first.center, first.zoom, first.offset], [[9, 45], 15, [0, 100]]);
+  assert.ok(Math.abs(first.bearing - 90) < 0.1); // not moved yet: the way of the road
+  card._keepUp();
+  assert.equal(eased.length, 0); // still in the same place
+  card._data.car.position = [45.01, 9];
+  card._touched = true;
+  card._keepUp();
+  assert.equal(eased.length, 0); // not under the fingers
+  card._touched = false;
+  card._data.car.position = [45.02, 9];
+  card._keepUp();
+  assert.ok(eased.pop().bearing < 0.1); // now from where it was
+});
+
+test("the nearest station is the first the car gets to", () => {
+  const station = (id, distance_km, detour_km) => ({ id, distance_km, detour_km });
+  assert.equal(nearestStation([station("a", 9, 0), station("b", 2, 3), station("c", 4, 0)]), "c");
+  assert.equal(nearestStation([]), undefined);
+});
+
+test("the list goes from whole to narrow to none, and back", () => {
+  const card = Object.create(TripCard.prototype);
+  Object.assign(card, { _view: { list: "open" }, _renderListButton() {} });
+  const seen = [1, 2, 3].map(() => (card._toggleList(), card._view.list));
+  assert.deepEqual(seen, ["narrow", "closed", "open"]);
+});
+
+test("directions", () => {
+  assert.ok(Math.abs(bearing([45, 9], [45, 8]) - 270) < 0.5);
+  assert.ok(Math.abs(bearing([45, 9], [44, 9]) - 180) < 0.5);
+  assert.equal(routeBearing([[45, 9], [46, 9]], [45.5, 9.5]), null);
+  assert.equal(routeBearing(null, [45, 9]), null);
+});
+
+test("numbers above the map", () => {
+  const T = textsFor("en");
+  const time = (x) => String(x);
+  const car = { battery: 52, battery_now: 50, range_km: 150, declared_range_km: 200, consumption: 1.33, destination: [45, 9], forecast: { battery: 21, at: "then" } };
+  const trip = { distance_km: 80, reach: "ok", battery_on_arrival: 23, minutes: 50 };
+  const show = (data) => hudTiles(data, T, num, time).map((x) => [x.value, x.note]);
+  assert.deepEqual(show({ car, trip }), [["50%", ""], ["150 km", "declared 200 km"], ["80 km", ""], ["23%", "the car says 21%"], ["then", ""]]);
+  // To a destination chosen on the card the car has nothing to say.
+  const chosen = show({ car: { ...car, destination: null }, trip: { ...trip, reach: "no" } });
+  assert.deepEqual(chosen[3], [T.notEnough, ""]);
+  assert.equal(chosen[4][1], T.noTraffic);
+  const unknown = { battery: null, battery_now: null, range_km: null, declared_range_km: null, consumption: 1 };
+  assert.deepEqual(show({ car: unknown, trip: null }), []);
+  assert.equal(consumptionNote(1.02, T, num), "");
+  assert.match(consumptionNote(1.5, T, num), /50% more/);
+  assert.match(consumptionNote(0.8, T, num), /20% less/);
+});
+
+test("changes that come while an answer is awaited are not lost, nor the answer", async () => {
+  const card = Object.create(TripCard.prototype);
+  let asked = 0;
+  let shown = 0;
+  let answer;
+  Object.assign(card, {
+    _token: 0,
+    _filters: {},
+    _car: { entry_id: "a", loaded: true },
+    _data: {},
+    _hass: { callWS: () => ((asked += 1), new Promise((done) => (answer = done))) },
+    _fillControls() {},
+    _render: () => (shown += 1),
+  });
+  const loading = card._load();
+  card._changed();
+  card._changed();
+  assert.equal(asked, 1);
+  answer({ stations: [] });
+  await loading;
+  assert.equal(shown, 1);
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(asked, 2);
+  answer({ stations: [] });
+});
+
+test("the line of the route is wide, the others stay as they are", () => {
+  const layers = [];
+  const map = {};
+  withoutDots(map);
+  map._engine = {
+    _addCustomLayer: (x) => layers.push(x),
+    addPath(path) {
+      this._addCustomLayer({ type: "line", color: path.color, paint: { "line-width": 3 } });
+      return { update() {}, remove() {} };
+    },
+  };
+  map._engine.addPath({ color: "#1f7bff" });
+  map._engine.addPath({ color: "red" });
+  assert.deepEqual(layers.map((x) => x.paint["line-width"]), [7, 3]);
 });
 
 test("maps link", () => {

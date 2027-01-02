@@ -17,6 +17,8 @@ from .addresses import AddressError
 from .const import (
     ATTRIBUTION,
     CONF_ADDRESS_URL,
+    CONF_CAR_ICON,
+    CONF_CAR_IMAGE,
     CONF_FIND_ADDRESSES,
     CONF_LOCATION,
     CONF_MIN_POWER,
@@ -34,6 +36,7 @@ from .places import PlaceError
 from .search import ATTR_ENTRY, ATTR_LIMIT, SEARCH_FIELDS, async_search
 from .send import async_send_device
 from .trip import drawing
+from .vehicle import car_forecast
 
 WS_ADDRESS = f"{DOMAIN}/address"
 WS_CARS = f"{DOMAIN}/cars"
@@ -77,6 +80,10 @@ def _entry_of(
     else:
         return entry
     return None
+
+
+def _whole(value: float | None) -> int | None:
+    return None if value is None else round(value)
 
 
 def _station(coordinator: FinderCoordinator, found: Found) -> dict[str, Any]:
@@ -158,6 +165,8 @@ def ws_cars(
                 "location": entry.data[CONF_LOCATION],
                 "networks": networks.names if networks else [],
                 "send_device": async_send_device(hass, entry.data),
+                "icon": entry.options.get(CONF_CAR_ICON),
+                "image": entry.options.get(CONF_CAR_IMAGE),
             }
         )
     connection.send_result(msg["id"], cars)
@@ -201,7 +210,8 @@ async def ws_stations(
     options = {**DEFAULT_OPTIONS, **entry.options}
     coordinator = entry.runtime_data
     result = await async_search(coordinator, msg, destination=msg.get(ATTR_TO))
-    car, filters = coordinator.data.car, result.filters
+    data, filters = coordinator.data, result.filters
+    car, estimate = data.car, data.estimate
     route, shown = result.route, result.found[: msg[ATTR_LIMIT]]
     connection.send_result(
         msg["id"],
@@ -209,8 +219,13 @@ async def ws_stations(
             "car": {
                 "position": None if car.lat is None else [car.lat, car.lon],
                 "battery": car.battery,
+                "battery_now": _whole(estimate.battery),
+                "range_km": _whole(estimate.range_km),
+                "declared_range_km": _whole(car.range_km),
+                "consumption": data.consumption,
                 "destination": car.destination,
                 "since": car.since,
+                "forecast": car_forecast(hass, entry.data) if car.destination else None,
             },
             "other_cars": _other_cars(hass, connection.user, entry),
             "filters": {

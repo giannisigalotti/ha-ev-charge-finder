@@ -32,6 +32,7 @@ async def async_get_config_entry_diagnostics(
             "battery": data.car.battery,
             "remembered": data.car.since is not None,
             "range_km": data.car.range_km,
+            "consumption": data.consumption,
             "destination": data.car.destination is not None,
         },
         "nearby": len(data.nearby),

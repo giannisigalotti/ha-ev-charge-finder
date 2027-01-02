@@ -35,6 +35,7 @@ class Route:
     exact: bool  # False for a straight line
     full: list[Point]  # every point received, to draw the road
     at: list[int]  # where each of the points is in the full list
+    minutes: float | None = None  # to drive it all, without traffic
     _cells: dict[tuple[int, int], set[int]] | None = field(default=None, repr=False)
 
     @property
@@ -65,13 +66,16 @@ class Trip:
     reach: Reach
     stops: int | None  # at least, charging to the target each time
     empty_after: float | None
+    minutes: float | None = None
 
 
 def _cell(lat: float, lon: float) -> tuple[int, int]:
     return math.floor(lat / CELL), math.floor(lon / CELL)
 
 
-def make_route(points: Sequence[Point], total: float, exact: bool) -> Route:
+def make_route(
+    points: Sequence[Point], total: float, exact: bool, minutes: float | None = None
+) -> Route:
     """Build a route from its points and its length on the road."""
     thin, at = [points[0]], [0]
     for i, point in enumerate(points[1:], 1):
@@ -83,7 +87,8 @@ def make_route(points: Sequence[Point], total: float, exact: bool) -> Route:
     for a, b in pairwise(thin):
         lengths.append(lengths[-1] + distance_km(*a, *b))
     scale = total / lengths[-1] if lengths[-1] else 1
-    return Route(thin, [x * scale for x in lengths], total, exact, list(points), at)
+    lengths = [x * scale for x in lengths]
+    return Route(thin, lengths, total, exact, list(points), at, minutes)
 
 
 def straight_route(start: Point, end: Point) -> Route:
@@ -181,19 +186,28 @@ def locate(
     return best
 
 
-def trip_status(car: Car, km: float, exact: bool, filters: Filters) -> Trip:
+def minutes_left(route: Route, done: float) -> float | None:
+    """Return the minutes to the end, when the service told how long it takes."""
+    if route.minutes is None or not route.total:
+        return None
+    return max(0.0, route.minutes * (1 - done / route.total))
+
+
+def trip_status(
+    car: Car, km: float, exact: bool, filters: Filters, minutes: float | None = None
+) -> Trip:
     """Tell whether the car gets there keeping the reserve."""
     battery, reach = arrival(car, km, filters.reserve)
     full = car.full_range
     if full is None or car.battery is None:
-        return Trip(km, exact, battery, reach, None, None)
+        return Trip(km, exact, battery, reach, None, None, minutes)
     stops: int | None = 0
     if reach is not Reach.OK:
         first = max(0.0, (car.battery - filters.reserve) / 100 * full)
         leg = (filters.target - filters.reserve) / 100 * full
         stops = math.ceil((km - first) / leg) if leg > 0 else None
     empty = car.battery / 100 * full if reach is Reach.NO else None
-    return Trip(km, exact, battery, reach, stops, empty)
+    return Trip(km, exact, battery, reach, stops, empty, minutes)
 
 
 _ORDER = {Reach.OK: 0, Reach.UNKNOWN: 0, Reach.LIMIT: 1, Reach.NO: 2}

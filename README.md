@@ -68,8 +68,13 @@ car: <entry id>                             # optional: without it the card lets
   tap the map. Your zones are always suggested; other places need the online search, in the options.
 - **Follow the car** keeps it in the middle of the map and moves it as soon as its position changes in
   Home Assistant. Drag the map to stop.
+  The compass button turns the map the way the car goes.
+- **The list** can be whole, a narrow column or hidden, with the button on the map. The one below it
+  changes the background. Each browser remembers its own choice.
+- **The battery on arrival** is worked out from what the car used on its last kilometres, when that
+  differs from what it declares. It knows nothing of hills, wind or speed ahead: keep a margin.
 - **A sleeping car** keeps its last position and battery for up to 7 days, with their time.
-- **Symbols**: each network can have an icon, or an image of your own from the `www` folder.
+- **Symbols**: each network can have an icon, or an image of your own from the `www` folder. So can each car.
 - **Open in maps** hands a station to the maps app of your phone.
 
 ## Entities and action

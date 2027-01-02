@@ -29,13 +29,14 @@ from .const import (
     DOMAIN,
     ROUTE_ROAD,
 )
+from .consumption import Consumption
 from .models import Car, Filters, Found, distance_km
 from .nearby import nearby
 from .routing import RouteKeeper
 from .store import DataStore
 from .tariffs import Networks
-from .trip import Route, Trip, along_route, trip_status
-from .vehicle import read_car
+from .trip import Route, Trip, along_route, minutes_left, trip_status
+from .vehicle import battery_read_at, read_car
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,7 +59,9 @@ class RouteResult:
 class FinderData:
     """The results for the car now."""
 
-    car: Car
+    car: Car  # as it says
+    estimate: Car  # battery now and range, from how it is being driven
+    consumption: float  # times the declared one
     nearby: list[Found]
     route: RouteResult | None = None
 
@@ -109,6 +112,7 @@ class FinderCoordinator(DataUpdateCoordinator[FinderData]):
         assert store.networks is not None
         self.filters = filters_from(entry.options, store.networks)
         self._sites_used: object = None
+        self._consumption = Consumption(store.cars.async_consumption(entry.entry_id))
         options = {**DEFAULT_OPTIONS, **entry.options}
         url = options[CONF_ROUTE_URL] if options[CONF_ROUTE] == ROUTE_ROAD else None
         self._route = RouteKeeper(store.routes, url)
@@ -148,22 +152,55 @@ class FinderCoordinator(DataUpdateCoordinator[FinderData]):
             and _same(self.data.car, car)
         ):
             return self.data
-        route = await self._async_route(self._route, car, car.destination)
+        read_at = battery_read_at(self.hass, entry.data)
+        found_route = await self._async_road(self._route, car, car.destination)
+        estimate = self._async_estimate(car, read_at, found_route)
+        route = self._result(found_route, estimate)
         self._sites_used = self.store.sites
         assert self.store.networks is not None
         found = await self.hass.async_add_executor_job(
-            nearby, self.store.sites, car, self.store.networks, self.filters
+            nearby, self.store.sites, estimate, self.store.networks, self.filters
         )
-        return FinderData(car, found, route)
+        factor = round(self._consumption.factor, 2)
+        return FinderData(car, estimate, factor, found, route)
 
-    async def _async_route(
+    @callback
+    def _async_estimate(
+        self, car: Car, read_at: object, road: tuple[Route, float] | None
+    ) -> Car:
+        """Work out the battery now and the real range."""
+        before = self.data.route if self.data else None
+        km = None
+        # On the same road the km are exact, even between two far positions.
+        if before and road and road[0] is before.route and road[0].exact:
+            km = road[1] - before.done
+        estimate = self._consumption.update(
+            car, read_at, km if km is not None and km >= 0 else None
+        )
+        if (latest := self._consumption.latest) is not None:
+            cars, entry_id = self.store.cars, self.config_entry.entry_id
+            if abs(latest - cars.async_consumption(entry_id)) >= 0.01:
+                cars.async_keep_consumption(entry_id, latest)
+        return estimate
+
+    async def _async_road(
         self, keeper: RouteKeeper, car: Car, to: tuple[float, float] | None
-    ) -> RouteResult | None:
+    ) -> tuple[Route, float] | None:
+        """Return the road and how much of it is behind."""
         if car.lat is None or car.lon is None or to is None:
             return None
-        route, done = await keeper.async_get((car.lat, car.lon), to)
+        return await keeper.async_get((car.lat, car.lon), to)
+
+    def _result(
+        self, road: tuple[Route, float] | None, estimate: Car
+    ) -> RouteResult | None:
+        if road is None:
+            return None
+        route, done = road
         km = max(0.0, route.total - done)
-        return RouteResult(route, done, trip_status(car, km, route.exact, self.filters))
+        minutes = minutes_left(route, done)
+        trip = trip_status(estimate, km, route.exact, self.filters, minutes)
+        return RouteResult(route, done, trip)
 
     async def async_route(
         self, destination: tuple[float, float] | None = None
@@ -171,14 +208,15 @@ class FinderCoordinator(DataUpdateCoordinator[FinderData]):
         """Return the route of the car, or the one to a chosen destination."""
         if destination is None:
             return self.data.route
-        return await self._async_route(self._picked_route, self.data.car, destination)
+        road = await self._async_road(self._picked_route, self.data.car, destination)
+        return self._result(road, self.data.estimate)
 
     async def async_find(
         self, filters: Filters, position: tuple[float, float] | None = None
     ) -> list[Found]:
         """Search around the car, or around another place."""
         # From another place the battery on arrival cannot be told.
-        car = self.data.car if position is None else Car(*position)
+        car = self.data.estimate if position is None else Car(*position)
         return await self.hass.async_add_executor_job(
             nearby, self.store.sites, car, self.store.networks, filters
         )
@@ -191,7 +229,7 @@ class FinderCoordinator(DataUpdateCoordinator[FinderData]):
         return await self.hass.async_add_executor_job(
             search,
             self.store.sites,
-            self.data.car,
+            self.data.estimate,
             result.route,
             self.store.networks,
             filters,

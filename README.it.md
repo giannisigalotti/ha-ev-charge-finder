@@ -65,8 +65,13 @@ car: <id della voce>                        # facoltativo: senza, l'auto si sceg
   la mappa. Le tue zone sono sempre suggerite; per gli altri luoghi serve la ricerca online, nelle opzioni.
 - **Segui l'auto** la tiene al centro della mappa e la muove appena cambia la sua posizione in Home
   Assistant. Trascina la mappa per smettere.
+  Il pulsante con la bussola gira la mappa nella direzione dell'auto.
+- **L'elenco** può essere intero, una colonna stretta o nascosto, con il pulsante sulla mappa. Quello
+  sotto cambia lo sfondo. Ogni browser ricorda la sua scelta.
+- **La carica all'arrivo** si calcola su quanto l'auto ha consumato negli ultimi chilometri, quando è
+  diverso da quello che dichiara. Non conosce salite, vento né velocità dei prossimi: tieni un margine.
 - **Un'auto che dorme** conserva l'ultima posizione e carica fino a 7 giorni, con l'ora.
-- **Simboli**: ogni rete può avere un'icona, o una tua immagine dalla cartella `www`.
+- **Simboli**: ogni rete può avere un'icona, o una tua immagine dalla cartella `www`. Anche ogni auto.
 - **Apri nelle mappe** passa la colonnina all'app di mappe del telefono.
 
 ## Entità e azione

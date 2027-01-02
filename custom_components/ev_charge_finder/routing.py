@@ -46,7 +46,9 @@ async def async_fetch_route(
             data = await response.json(content_type=None)
         road = data["routes"][0]
         points = [(float(p[1]), float(p[0])) for p in road["geometry"]["coordinates"]]
-        return make_route(points, float(road["distance"]) / 1000, True)
+        duration = road.get("duration")
+        minutes = None if duration is None else float(duration) / 60
+        return make_route(points, float(road["distance"]) / 1000, True, minutes)
     except (aiohttp.ClientError, TimeoutError) as err:
         # The address of the request holds the position: keep it out of the log.
         raise RouteError(type(err).__name__) from None

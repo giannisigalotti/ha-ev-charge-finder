@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 import math
 from typing import Any
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfLength
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter
 
 from .const import (
@@ -33,6 +35,8 @@ TESLA_KEYS = {
     CONF_LOCATION: ("device_tracker", ("location",)),
     CONF_DESTINATION: ("device_tracker", ("route",)),
 }
+
+TESLA_ROUTE = "drive_state_active_route_"
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +85,36 @@ def read_car(hass: HomeAssistant, data: Mapping[str, Any]) -> Car:
         range_km = data[CONF_FULL_RANGE] * battery / 100
     lat, lon = _position(state(CONF_LOCATION)) or (None, None)
     return Car(lat, lon, battery, range_km, _position(state(CONF_DESTINATION)))
+
+
+def battery_read_at(hass: HomeAssistant, data: Mapping[str, Any]) -> datetime | None:
+    """Return when the battery was last read, even if it did not change."""
+    state = hass.states.get(data[CONF_BATTERY])
+    return state.last_reported if state else None
+
+
+def car_forecast(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Return what a Tesla itself expects at its destination.
+
+    Its own numbers know the climb, the weather and the traffic.
+    """
+    registry = er.async_get(hass)
+    route = registry.async_get(data.get(CONF_DESTINATION) or "")
+    if route is None or route.platform not in TESLA_SOURCES or not route.device_id:
+        return None
+    states = {
+        e.unique_id.partition("-")[2]: hass.states.get(e.entity_id)
+        for e in er.async_entries_for_device(registry, route.device_id)
+        if e.platform == route.platform and e.domain == "sensor"
+    }
+    battery = _number(states.get(f"{TESLA_ROUTE}energy_at_arrival"))
+    time = states.get(f"{TESLA_ROUTE}minutes_to_arrival")
+    at = dt_util.parse_datetime(time.state) if time else None
+    if at is not None and at < dt_util.utcnow():
+        at = None
+    if battery is None and at is None:
+        return None
+    return {"battery": battery, "at": at.isoformat() if at else None}
 
 
 def find_teslas(hass: HomeAssistant) -> list[DetectedCar]:

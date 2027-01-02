@@ -20,6 +20,7 @@ from .models import Car
 
 MAX_AGE = timedelta(days=7)
 SAVE_DELAY = 15
+CONSUMPTION = "consumption"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +97,21 @@ class CarMemory:
             range_km=range_km,
             since=min(since, default=None),
         )
+
+    @callback
+    def async_consumption(self, car_id: str) -> float:
+        """Return the consumption of the last drives, 1 being the declared one."""
+        seen = (self._cars or {}).get(car_id, {}).get(CONSUMPTION)
+        return seen.values[0] if seen and seen.values[0] else 1
+
+    @callback
+    def async_keep_consumption(self, car_id: str, factor: float) -> None:
+        """Remember the consumption of the last drives."""
+        assert self._cars is not None
+        now = dt_util.utcnow().isoformat()
+        seen = _Seen("", now, (round(factor, 3), None))
+        self._cars.setdefault(car_id, {})[CONSUMPTION] = seen
+        self._save()
 
     @callback
     def _save(self) -> None:

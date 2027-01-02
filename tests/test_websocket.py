@@ -77,8 +77,13 @@ async def test_nearby(ask) -> None:
     assert result["car"] == {
         "position": [45.0, 9.0],
         "battery": 50.0,
+        "battery_now": 50,
+        "range_km": 200,
+        "declared_range_km": 200,
+        "consumption": 1,
         "destination": None,
         "since": None,
+        "forecast": None,
     }
     assert result["filters"]["radius"] == 20
     assert (result["total"], len(result["stations"])) == (1, 1)

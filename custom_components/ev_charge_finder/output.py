@@ -72,4 +72,5 @@ def trip_dict(trip: Trip) -> dict[str, Any]:
         "reach": trip.reach.value,
         "minimum_stops": trip.stops,
         "empty_after_km": _round(trip.empty_after),
+        "minutes": _round(trip.minutes, 0),
     }

@@ -42,6 +42,8 @@
           "address_url": "Address of the address service",
           "search_places": "Search destinations online",
           "search_url": "Address of the search service",
+          "car_icon": "Icon of the car",
+          "car_image": "Picture of the car",
           "symbols": "Symbols of the networks"
         },
         "data_description": {
@@ -55,6 +57,8 @@
           "address_url": "A Nominatim server. The default one is the public one of OpenStreetMap, for light personal use only (operations.osmfoundation.org/policies/nominatim).",
           "search_places": "While you type a destination in the Trip card, the text and the area of the car, rounded to about 10 km, are sent to the service below. Turned off, only the zones of Home Assistant are suggested.",
           "search_url": "A Photon server. The default one is public, for moderate use and without guarantees.",
+          "car_icon": "The one on the map.",
+          "car_image": "In place of the icon: a file you put in the www folder, like /local/car.png.",
           "symbols": "An icon, or an image you have put in the www folder, in place of the usual symbol. They are used for all the cars."
         }
       },
@@ -103,6 +107,8 @@
           "address_url": "Address of the address service",
           "search_places": "Search destinations online",
           "search_url": "Address of the search service",
+          "car_icon": "Icon of the car",
+          "car_image": "Picture of the car",
           "symbols": "Symbols of the networks"
         },
         "data_description": {
@@ -116,6 +122,8 @@
           "address_url": "A Nominatim server. The default one is the public one of OpenStreetMap, for light personal use only (operations.osmfoundation.org/policies/nominatim).",
           "search_places": "While you type a destination in the Trip card, the text and the area of the car, rounded to about 10 km, are sent to the service below. Turned off, only the zones of Home Assistant are suggested.",
           "search_url": "A Photon server. The default one is public, for moderate use and without guarantees.",
+          "car_icon": "The one on the map.",
+          "car_image": "In place of the icon: a file you put in the www folder, like /local/car.png.",
           "symbols": "An icon, or an image you have put in the www folder, in place of the usual symbol. They are used for all the cars."
         }
       }

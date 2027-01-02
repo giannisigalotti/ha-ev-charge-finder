@@ -42,6 +42,8 @@
           "address_url": "Indirizzo del servizio di ricerca",
           "search_places": "Cerca le destinazioni online",
           "search_url": "Indirizzo del servizio di ricerca",
+          "car_icon": "Icona dell'auto",
+          "car_image": "Immagine dell'auto",
           "symbols": "Simboli delle reti"
         },
         "data_description": {
@@ -55,6 +57,8 @@
           "address_url": "Un server Nominatim. Quello predefinito è quello pubblico di OpenStreetMap, solo per un uso personale leggero (operations.osmfoundation.org/policies/nominatim).",
           "search_places": "Mentre scrivi una destinazione nella scheda In viaggio, il testo e la zona dell'auto, arrotondata a circa 10 km, vanno al servizio qui sotto. Se è spento vengono suggerite solo le zone di Home Assistant.",
           "search_url": "Un server Photon. Quello predefinito è pubblico, per un uso moderato e senza garanzie.",
+          "car_icon": "Quella sulla mappa.",
+          "car_image": "Al posto dell'icona: un file che hai messo nella cartella www, per esempio /local/auto.png.",
           "symbols": "Un'icona, o un'immagine che hai messo nella cartella www, al posto del simbolo abituale. Valgono per tutte le auto."
         }
       },
@@ -103,6 +107,8 @@
           "address_url": "Indirizzo del servizio di ricerca",
           "search_places": "Cerca le destinazioni online",
           "search_url": "Indirizzo del servizio di ricerca",
+          "car_icon": "Icona dell'auto",
+          "car_image": "Immagine dell'auto",
           "symbols": "Simboli delle reti"
         },
         "data_description": {
@@ -116,6 +122,8 @@
           "address_url": "Un server Nominatim. Quello predefinito è quello pubblico di OpenStreetMap, solo per un uso personale leggero (operations.osmfoundation.org/policies/nominatim).",
           "search_places": "Mentre scrivi una destinazione nella scheda In viaggio, il testo e la zona dell'auto, arrotondata a circa 10 km, vanno al servizio qui sotto. Se è spento vengono suggerite solo le zone di Home Assistant.",
           "search_url": "Un server Photon. Quello predefinito è pubblico, per un uso moderato e senza garanzie.",
+          "car_icon": "Quella sulla mappa.",
+          "car_image": "Al posto dell'icona: un file che hai messo nella cartella www, per esempio /local/auto.png.",
           "symbols": "Un'icona, o un'immagine che hai messo nella cartella www, al posto del simbolo abituale. Valgono per tutte le auto."
         }
       }
